@@ -10,17 +10,9 @@
 
 Основа — [Fast Anything](https://github.com/EL4CTEO/fast-anything): локальный профайлер и оптимизатор с воспроизведением реальных вызовов, проверкой поведения и детекторами ошибок. Наш слой делает его удобным для River Pilot и объединяет работу в одном цикле:
 
-```mermaid
-flowchart LR
-    A["<b>River Pilot</b><br/>агент + 4 скилла"] --> B["<b>Fast Anything CLI</b><br/>одна точка входа"]
-    B --> C["<b>1. Замер</b><br/>реальная команда"]
-    C --> D["<b>2. Проба</b><br/>в приватной копии"]
-    D --> E["<b>3. Проверка</b><br/>replay · тесты · ресурсы"]
-    E --> F["<b>4. Результат</b><br/>diff + HTML-отчёт"]
-    F --> G{"Ваше решение"}
-    G -->|apply| H["Применить выбранное"]
-    G -->|без apply| I["Проект не изменён"]
-```
+![Схема интеграционного цикла: River Pilot вызывает CLI; замер, проба в приватной копии, проверка, diff и отчёт, решение пользователя и только затем apply.](integration/diagrams/workflow.svg)
+
+[Открыть схему отдельно](integration/diagrams/workflow.svg) · [Увеличить HTML-отчёт →](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)
 
 **Хотите посмотреть цифры, а не только описание? [Открыть наглядный HTML-отчёт →](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)**
 
@@ -50,13 +42,9 @@ flowchart LR
 
 ### Один пример, два измеренных результата
 
-```mermaid
-xychart-beta
-    title "Медиана времени выполнения: меньше — быстрее"
-    x-axis ["Kimi: до", "Kimi: после", "DeepSeek: до", "DeepSeek: после"]
-    y-axis "Миллисекунды" 0 --> 1800
-    bar [1661.1, 392.3, 1688.6, 397.1]
-```
+![Медианы времени выполнения до и после оптимизации: Kimi — 1661,1 мс и 392,3 мс, ускорение 4,234 раза; DeepSeek — 1688,6 мс и 397,1 мс, ускорение 4,253 раза.](integration/diagrams/results.svg)
+
+[Открыть график отдельно](integration/diagrams/results.svg)
 
 Оптимизация `formatTotals`: переиспользование `Intl.NumberFormat`. По пять запусков на серию в каждом прогоне; точные значения, CPU, память и проверки поведения — в [HTML-отчёте](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html) и его [исходнике](integration/report.html).
 
