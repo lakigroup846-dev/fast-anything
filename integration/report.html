@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Fast Anything × River Pilot — отчёт о проверке</title>
+  <style>
+    :root {
+      --bg: #f3f4ee; --surface: #ffffff; --ink: #17211b; --muted: #5b675e;
+      --line: #d6ddd3; --green: #176548; --green-soft: #d9efe2;
+      --amber: #b75629; --soft: #e8ece4; --grid: #cbd4c7;
+    }
+    :root[data-theme="dark"] {
+      --bg: #121813; --surface: #1c251e; --ink: #e6efe7; --muted: #a9b8aa;
+      --line: #3a493d; --green: #85d7ae; --green-soft: #203e2b;
+      --amber: #f1ac81; --soft: #28332a; --grid: #405045;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #121813; --surface: #1c251e; --ink: #e6efe7; --muted: #a9b8aa;
+        --line: #3a493d; --green: #85d7ae; --green-soft: #203e2b;
+        --amber: #f1ac81; --soft: #28332a; --grid: #405045;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 1180px; margin: auto; padding: 40px 40px 70px; }
+    header { padding: 22px 0 38px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+    .brand { font-size: 19px; font-weight: 750; letter-spacing: -.04em; }
+    .brand span { color: var(--green); }
+    a { color: var(--green); text-underline-offset: 4px; }
+    a:hover, a:focus-visible { color: var(--amber); }
+    .meta, .eyebrow, .label { color: var(--muted); font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .07em; text-transform: uppercase; }
+    .eyebrow { margin: 46px 0 12px; color: var(--green); }
+    h1 { font-size: clamp(36px, 5.2vw, 68px); line-height: 1.08; letter-spacing: -.055em; font-weight: 700; max-width: 17ch; margin: 0; }
+    h1 em { font-style: normal; color: var(--green); }
+    h2 { font-size: 28px; letter-spacing: -.035em; line-height: 1.25; margin: 0 0 10px; }
+    h3 { font-size: 17px; margin: 0 0 8px; }
+    p { margin: 12px 0; }
+    .lead { max-width: 750px; font-size: 18px; color: var(--muted); }
+    nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; }
+    nav a, .button { border: 1px solid var(--line); border-radius: 7px; padding: 9px 14px; text-decoration: none; background: var(--surface); color: var(--ink); font-size: 14px; }
+    nav a.primary, .button.primary { background: var(--green); border-color: var(--green); color: var(--bg); }
+    section { margin-top: 62px; }
+    .section-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 24px; }
+    .section-head p { color: var(--muted); max-width: 640px; margin: 0; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 36px; }
+    .kpi { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .kpi strong { display: block; font-size: 35px; line-height: 1.3; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+    .kpi span { font-size: 13px; color: var(--muted); }
+    figure { margin: 0; padding: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+    figure svg { display: block; width: 100%; height: auto; min-width: 720px; }
+    figcaption { color: var(--muted); font-size: 14px; margin-top: 18px; }
+    svg text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--ink); }
+    svg .muted { fill: var(--muted); } svg .green { fill: var(--green); }
+    svg .box { fill: var(--soft); stroke: var(--line); } svg .final { fill: var(--green-soft); stroke: var(--line); }
+    svg .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; marker-end: url(#arrow); } svg #arrow path { fill: var(--muted); }
+    svg .chart-grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 3 5; }
+    svg .before { fill: var(--soft); } svg .after { fill: var(--green); }
+    .legend { display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: var(--muted); padding: 0 0 12px; }
+    .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; }
+    .legend .old { background: var(--soft); border: 1px solid var(--line); } .legend .new { background: var(--green); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+    th, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .035em; }
+    tr:last-child > td { border-bottom: 0; }
+    .metric { white-space: nowrap; font: 600 18px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .gain { color: var(--green); font-weight: 700; }
+    code { font: .94em/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    .note { border-left: 3px solid var(--green); padding: 10px 20px; background: var(--green-soft); }
+    .caveat { border-left-color: var(--amber); background: var(--soft); }
+    details { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 20px; }
+    summary { cursor: pointer; font-weight: 650; }
+    details[open] summary { margin-bottom: 14px; }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+    .checks article { padding: 22px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .checks ul, footer ul { padding-left: 20px; }
+    .evidence-list { list-style: none; padding: 0; }
+    .evidence-list li { border-bottom: 1px solid var(--line); padding: 14px 0; overflow-wrap: anywhere; }
+    .evidence-list li:last-child { border-bottom: 0; }
+    footer { border-top: 1px solid var(--line); margin-top: 56px; padding-top: 24px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 720px) {
+      main { padding: 20px 20px 48px; }
+      header { padding-top: 0; }
+      .eyebrow { margin-top: 36px; }
+      h2 { font-size: 24px; } .lead { font-size: 16px; }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      section { margin-top: 44px; } figure { padding: 16px; }
+      .section-head { display: block; }
+      .checks { grid-template-columns: 1fr; } th, td { padding: 12px; }
+    }
+    @media print {
+      :root { --bg: white; --surface: white; --ink: #111; --muted: #444; --line: #bbb; --grid: #ccc; --green: #174c34; --green-soft: #e5eee5; --amber: #784324; --soft: #eee; }
+      body { font-size: 12px; } main { max-width: none; padding: 0; }
+      nav { display: none; } h1 { font-size: 40px; } h2 { font-size: 22px; }
+      section, figure, .kpi, .checks article { break-inside: avoid; }
+      section { margin-top: 32px; } figure svg { min-width: 0; }
+      a { color: var(--ink); } svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      details { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">Fast Anything <span>×</span> River Pilot</div>
+    <a href="https://github.com/lakigroup846-dev/fast-anything">Репозиторий интеграции ↗</a>
+  </header>
+
+  <p class="eyebrow">Отчёт о проверке интеграции · 25 декабря 2026</p>
+  <h1>Оптимизация, у которой есть <em>доказательства.</em></h1>
+  <p class="lead">Не просто совет «здесь может быть медленно»: реальный замер, правка в приватной копии, проверка поведения и результат для осознанного решения пользователя.</p>
+  <nav aria-label="Разделы отчёта">
+    <a class="primary" href="#results">Смотреть измерения ↓</a>
+    <a href="#architecture">Как это работает</a>
+    <a href="#method">Что проверено</a>
+    <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html">Исходник HTML ↗</a>
+  </nav>
+
+  <section aria-label="Краткие показатели">
+    <div class="kpis">
+      <div class="kpi"><strong>4</strong><span>скилла для River Pilot<br><code>fast-*</code> через CLI</span></div>
+      <div class="kpi"><strong>6 / 6</strong><span>демо пройдено<br>при проверке установки</span></div>
+      <div class="kpi"><strong>2</strong><span>модели прошли цикл<br><code>inspect → … → go</code></span></div>
+      <div class="kpi"><strong>0</strong><span>изменений рабочего проекта<br>до отдельного <code>apply</code></span></div>
+    </div>
+    <p class="meta" style="margin-top:14px">Fast Anything 4.0.1 · Node 24.24.0 · Ubuntu Linux x64 · пример ts-invoices</p>
+  </section>
+
+  <section id="architecture">
+    <div class="section-head">
+      <div><p class="label">01 / Архитектура</p><h2>От запроса до решения — с точками контроля</h2></div>
+      <p>Агент помогает выбрать и проверить оптимизацию. Право применить её остаётся у пользователя.</p>
+    </div>
+    <figure>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 342" role="img" aria-labelledby="flow-title flow-description">
+        <title id="flow-title">Рабочий цикл Fast Anything в River Pilot</title>
+        <desc id="flow-description">Команда переходит к замеру и пробной правке в копии, затем к проверкам, diff и отчёту, решению пользователя и явному apply.</desc>
+        <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+        <g class="muted" fill="none" font-size="13"><text x="20" y="26">RIVER PILOT / АГЕНТ</text><text x="1020" y="26" text-anchor="end">FAST ANYTHING / CLI</text></g>
+        <rect class="box" x="20" y="50" width="290" height="104" rx="9"/>
+        <text x="40" y="85" font-size="22" font-weight="650">01 · Замер</text><text class="muted" x="40" y="115" font-size="16">Реальная команда</text><text class="muted" x="40" y="137" font-size="16">Профиль горячих мест</text>
+        <path class="edge" d="M 310 102 H 352"/>
+        <rect class="box" x="372" y="50" width="290" height="104" rx="9"/>
+        <text x="392" y="85" font-size="22" font-weight="650">02 · Проба</text><text class="muted" x="392" y="115" font-size="16">Вариант в приватной копии</text><text class="muted" x="392" y="137" font-size="16">Исходный проект не меняется</text>
+        <path class="edge" d="M 662 102 H 704"/>
+        <rect class="box" x="724" y="50" width="316" height="104" rx="9"/>
+        <text x="744" y="85" font-size="22" font-weight="650">03 · Проверка</text><text class="muted" x="744" y="115" font-size="16">Replay · тесты · мутанты</text><text class="muted" x="744" y="137" font-size="16">Серии замеров · ресурсы</text>
+        <path class="edge" d="M 882 154 V 190"/>
+        <rect class="final" x="724" y="210" width="316" height="104" rx="9"/>
+        <text x="744" y="245" font-size="22" font-weight="650">04 · Diff + отчёт</text><text class="muted" x="744" y="275" font-size="16">Скорость · CPU · память</text><text class="muted" x="744" y="297" font-size="16">Доказательства и ограничения</text>
+        <path class="edge" d="M 724 262 H 682"/>
+        <rect class="final" x="372" y="210" width="290" height="104" rx="9"/>
+        <text x="392" y="245" font-size="22" font-weight="650">05 · Ваше решение</text><text class="muted" x="392" y="275" font-size="16">Прочитать результат и diff</text><text class="muted" x="392" y="297" font-size="16">Применить или отклонить</text>
+        <path class="edge" d="M 372 262 H 330"/>
+        <rect class="final" x="20" y="210" width="290" height="104" rx="9"/>
+        <text x="40" y="245" font-size="22" font-weight="650">06 · Применение</text><text class="muted" x="40" y="275" font-size="16">apply → выбранная правка</text><text class="muted" x="40" y="297" font-size="16">без apply → оставить как есть</text>
+      </svg>
+      <figcaption>Состояние измерений по умолчанию хранится в <code>~/.fast-anything</code>, вне проекта пользователя.</figcaption>
+    </figure>
+  </section>
+
+  <section id="results">
+    <div class="section-head">
+      <div><p class="label">02 / Измерения</p><h2>Один пример, два прогона, измеренный выигрыш</h2></div>
+      <p><code>node report.ts</code> · функция <code>formatTotals</code><br>Медианы пяти запусков в каждой серии. Меньше — быстрее.</p>
+    </div>
+    <figure>
+      <div class="legend"><span><i class="old"></i>До оптимизации</span><span><i class="new"></i>После оптимизации</span><span>Время выполнения, мс</span></div>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 322" role="img" aria-labelledby="chart-title chart-description">
+        <title id="chart-title">Время выполнения до и после оптимизации для Kimi и DeepSeek</title>
+        <desc id="chart-description">Kimi: с 1661.1 до 392.3 миллисекунды, 4.234 раза быстрее. DeepSeek: с 1688.6 до 397.1 миллисекунды, 4.253 раза быстрее.</desc>
+        <g class="chart-grid"><path d="M140 38V272"/><path d="M315 38V272"/><path d="M490 38V272"/><path d="M665 38V272"/><path d="M840 38V272"/></g>
+        <g class="muted" font-size="13"><text x="140" y="300" text-anchor="middle">0</text><text x="315" y="300" text-anchor="middle">450</text><text x="490" y="300" text-anchor="middle">900</text><text x="665" y="300" text-anchor="middle">1350</text><text x="840" y="300" text-anchor="middle">1800</text></g>
+        <text x="20" y="98" font-size="20" font-weight="650">Kimi K3.1-Pro</text><text class="muted" x="20" y="120" font-size="13">5 запусков / серия</text>
+        <rect class="before" x="140" y="55" width="645.98" height="29" rx="4"/><text class="muted" x="861" y="76" font-size="15">1 661,1 мс · до</text>
+        <rect class="after" x="140" y="103" width="152.56" height="29" rx="4"/><text class="green" x="861" y="124" font-size="18" font-weight="650">4,234× · 392,3 мс</text>
+        <text x="20" y="188" font-size="20" font-weight="650">DeepSeek</text><text class="muted" x="20" y="210" font-size="13">V4.1-Flash · 5 / серия</text>
+        <rect class="before" x="140" y="145" width="656.68" height="29" rx="4"/><text class="muted" x="861" y="166" font-size="15">1 688,6 мс · до</text>
+        <rect class="after" x="140" y="193" width="154.43" height="29" rx="4"/><text class="green" x="861" y="214" font-size="18" font-weight="650">4,253× · 397,1 мс</text>
+      </svg>
+      <figcaption><strong>Общая оптимизация:</strong> переиспользовать <code>Intl.NumberFormat</code> в <code>formatTotals</code>, вместо повторного создания внутри цикла. Это результат конкретной нагрузки, а не универсальное обещание ускорения.</figcaption>
+    </figure>
+    <div class="table-wrap" style="margin-top:20px">
+      <table>
+        <caption class="label" style="text-align:left;padding:0 0 10px">Связанные измерения медиан</caption>
+        <thead><tr><th scope="col">Модель / идентификатор запуска</th><th scope="col">95% интервал ускорения</th><th scope="col">Пиковая память</th><th scope="col">CPU time</th><th scope="col">Статус Fast Anything</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Kimi K3.1-Pro</strong><br><code>my2bg9zo-4af9a2f1fc</code></td><td class="metric">4,145× – 4,445×<br><small style="color:var(--muted);font-weight:400">точный median bootstrap</small></td><td class="metric">106,0 → 90,2 MiB<br><span class="gain">−14,9%</span></td><td class="metric">1 709,3 → 438,5 мс<br><span class="gain">−74,3%</span></td><td><strong class="gain">verified · winner</strong><br>replay · <code>status: keep</code></td></tr>
+          <tr><td><strong>DeepSeek V4.1-Flash</strong><br><code>my2bfjft-8c6e59206b</code></td><td class="metric">3,995× – 4,411×<br><small style="color:var(--muted);font-weight:400">точный median bootstrap</small></td><td class="metric">105,3 → 91,6 MiB<br><span class="gain">−13,1%</span></td><td class="metric">1 752,0 → 438,2 мс<br><span class="gain">−75,0%</span></td><td><strong class="gain">verified · winner</strong><br>replay · <code>status: keep</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note"><strong>Не смешиваем показатели:</strong> целью этих прогонов была скорость (<code>goal: speed</code>). Изменения памяти и CPU показаны как сопутствующие измерения, а не как отдельно доказанные выводы об эквивалентности для всех входов.</div>
+    <div class="note caveat"><strong>Предел эксперимента:</strong> обе модели выбрали один и тот же встроенный вариант <code>reuse-constructor</code> и получили один идентификатор патча. Это два прогона одного сценария, но не независимое открытие двух разных алгоритмов и не сравнение «какая модель лучше».</div>
+  </section>
+
+  <section id="method">
+    <div class="section-head"><div><p class="label">03 / Методика</p><h2>Что стоит за «verified»</h2></div><p>Здесь показаны реальные поля исходных отчётов обоих запусков, а не отдельно придуманная оценка.</p></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Проверка</th><th scope="col">Kimi</th><th scope="col">DeepSeek</th></tr></thead>
+        <tbody>
+          <tr><td>Воспроизведённые вызовы функции</td><td class="metric">40</td><td class="metric">40</td></tr>
+          <tr><td>Отложенные и сгенерированные входы</td><td class="metric">8 held out + 8 generated</td><td class="metric">8 held out + 8 generated</td></tr>
+          <tr><td>Специально внесённые ошибки обнаружены</td><td class="metric">2 / 2</td><td class="metric">2 / 2</td></tr>
+          <tr><td>Совпадение стандартного вывода</td><td class="metric">exact</td><td class="metric">exact</td></tr>
+          <tr><td>Проверка проекта</td><td class="metric">test: passed</td><td class="metric">test: passed</td></tr>
+          <tr><td>Совпадающие выходные файлы / проверки состояния</td><td class="metric">0 / 0 · проверки не заданы</td><td class="metric">0 / 0 · проверки не заданы</td></tr>
+          <tr><td>Наблюдаемые записи в процессе вызовов</td><td class="metric">0</td><td class="metric">0</td></tr>
+          <tr><td>Шум контрольного оригинала</td><td class="metric">4,6%</td><td class="metric">3,0%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="checks">
+      <article><h3>Что это даёт</h3><ul><li>Повторяемая команда и сохранённые серии измерений.</li><li>Контроль естественной вариации, а не только «до / после».</li><li>Replay реальных вызовов и задержанных входов.</li><li>Конкретный diff для осознанного применения.</li></ul></article>
+      <article><h3>Чего это не доказывает</h3><ul><li>Эквивалентность для любых возможных входов.</li><li>Такое же ускорение любого другого проекта.</li><li>Отсутствие всех дефектов и регрессий.</li><li>Замену тестов проекта и человеческого ревью.</li></ul></article>
+    </div>
+    <details>
+      <summary>Провенанс, идентичность захваченных записей и исходные отчёты</summary>
+      <p>Данные взяты из двух сохранённых HTML/JSON-результатов Fast Anything 4.0.1, созданных <strong>25 декабря 2026</strong>. Перед подготовкой документа поля <code>report.json</code> прочитаны заново; числа не нормализованы и не получены повторным прогоном. CPU time и время выполнения указаны в миллисекундах, память — в MiB для удобства сравнения; точные значения в секундах/байтах сохранены в JSON.</p>
+      <ul class="evidence-list">
+        <li><strong>Kimi:</strong> <a href="https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/evidence/kimi.html">оригинальный HTML-отчёт ↗</a> · <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/evidence/kimi.json">JSON ↗</a><br>SHA-256 HTML: <code>18bd4dde0a13e0f739120f1def7ead69f988c4b55c708d4df4b36b428607cff1</code><br>SHA-256 JSON: <code>c5391401a8a1e80cdf7f2362b9646429fa0e62e95a6a162182d6bf9b81f5d1d3</code></li>
+        <li><strong>DeepSeek:</strong> <a href="https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/evidence/deepseek.html">оригинальный HTML-отчёт ↗</a> · <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/evidence/deepseek.json">JSON ↗</a><br>SHA-256 HTML: <code>8cdeb03025232e4097f7b9af6c3b9d2093ffe630558b720e1c80880d62002836</code><br>SHA-256 JSON: <code>dc99d0bd21110cd2d3b789144dee4cde84e0eb9c01ae4f5b830cf9de236cc395</code></li>
+      </ul>
+      <p>Граница проверок: заданная команда <code>node report.ts</code>, функция <code>formatTotals</code>, пример <code>ts-invoices</code> из проекта. Данные относятся к созданной проектом учебной нагрузке, не к пользовательскому production-коду. Шесть демо при установке отмечены как пройденные в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/README.md#проверено">описании интеграции</a>; это отдельные от данного графика проверки возможностей.</p>
+    </details>
+  </section>
+
+  <footer>
+    <p><strong>Fast Anything × River Pilot</strong> — интеграционный слой в нашем репозитории. Исходный Fast Anything: <a href="https://github.com/EL4CTEO/fast-anything">EL4CTEO / fast-anything</a>, версия 4.0.1, снимок от <a href="https://github.com/EL4CTEO/fast-anything/tree/36630542c4b1325336e7cb7f14457fc0bec46750">36630542</a>. Дата заморозки источника: 26 декабря 2026. Исходники не изменялись при подготовке отчёта.</p>
+    <p>Автономный HTML: стили и SVG встроены, JavaScript и внешние ресурсы не нужны. <a href="https://github.com/lakigroup846-dev/fast-anything#readme">Вернуться к проекту ↗</a></p>
+  </footer>
+</main>
+</body>
+</html>
