@@ -1,0 +1,8 @@
+{
+  "upstream_repository": "https://github.com/EL4CTEO/fast-anything",
+  "upstream_commit": "36630542c4b1325336e7cb7f14457fc0bec46750",
+  "upstream_version": "4.0.1",
+  "clone_source": "https://github.com/Jibbscript/fast-anything",
+  "frozen_at": "2026-12-26T21:36:00Z",
+  "policy": "Upstream code is frozen unchanged. New work belongs in integration/ or on integration branches, not in upstream files."
+}
