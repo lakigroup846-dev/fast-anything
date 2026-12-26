@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "session": "my2bg9zo-4af9a2f1fc",
+  "winner": "a1",
+  "featured": "a1",
+  "level": "replay",
+  "phases": {
+    "snapshotMs": 203,
+    "workerMs": 5278,
+    "analysisMs": 131
+  },
+  "index": {
+    "cache": "cold",
+    "parsed": 4,
+    "removed": 0,
+    "reused": 0,
+    "seconds": 0.003562737
+  },
+  "currentAttempt": "a1",
+  "workload": "node report.ts",
+  "sources": [
+    {
+      "calls": 12,
+      "distinct": 4,
+      "known": true,
+      "pure": true,
+      "sampled": true,
+      "self": 1.326426,
+      "share": 0.752132266362464,
+      "symbol": {
+        "file": "format.ts",
+        "line": 1,
+        "name": "formatTotals"
+      },
+      "total": 1.326426,
+      "rewrites": [
+        {
+          "id": "reuse-constructor",
+          "strategy": "cache",
+          "title": "Reuse Intl.NumberFormat inside the loop",
+          "line": 4,
+          "reason": "Construct the same Intl.NumberFormat lazily once per call, with no cross-request state."
+        }
+      ]
+    },
+    {
+      "calls": 12,
+      "distinct": 4,
+      "known": true,
+      "pure": true,
+      "sampled": true,
+      "self": 0.228446,
+      "share": 0.1295372736371569,
+      "symbol": {
+        "file": "filter.ts",
+        "line": 1,
+        "name": "allowedAccounts"
+      },
+      "total": 0.228446,
+      "rewrites": [
+        {
+          "id": "readonly-membership",
+          "strategy": "algorithm",
+          "title": "Index the allowed filter",
+          "reason": "Reuse a membership index for the read-only array. Fall back for custom methods, holes and getters.",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "calls": null,
+      "distinct": null,
+      "known": false,
+      "pure": false,
+      "sampled": true,
+      "self": 0.012335,
+      "share": 0.006994398108587281,
+      "symbol": {
+        "file": "report.ts",
+        "line": 1,
+        "name": "(module)"
+      },
+      "total": 1.571339
+    }
+  ],
+  "quick": false,
+  "stdoutChecks": {
+    "census": true,
+    "profile": true
+  },
+  "warnings": [],
+  "opportunities": [
+    {
+      "focus": {
+        "file": "format.ts",
+        "line": 1,
+        "name": "formatTotals"
+      },
+      "kind": "hot-compute",
+      "share": 0.752132266362464,
+      "selfShare": 0.752132266362464,
+      "evidence": "75.2% self time · 12 calls · ~4 distinct argument sets",
+      "suggestion": "Construct the same Intl.NumberFormat lazily once per call, with no cross-request state.",
+      "caution": "Compare outputs and side effects on empty, repeated and boundary inputs.",
+      "rewrite": {
+        "id": "reuse-constructor",
+        "strategy": "cache",
+        "title": "Reuse Intl.NumberFormat inside the loop",
+        "line": 4,
+        "reason": "Construct the same Intl.NumberFormat lazily once per call, with no cross-request state."
+      }
+    },
+    {
+      "focus": {
+        "file": "filter.ts",
+        "line": 1,
+        "name": "allowedAccounts"
+      },
+      "kind": "linear-search-in-loop",
+      "share": 0.1295372736371569,
+      "selfShare": 0.1295372736371569,
+      "evidence": "13.0% self time · linear search in loop at line 2 · 12 calls · ~4 distinct argument sets",
+      "suggestion": "Reuse a membership index for the read-only array. Fall back for custom methods, holes and getters.",
+      "caution": "Preserve equality rules, missing entries, first matches and changes during iteration.",
+      "rewrite": {
+        "id": "readonly-membership",
+        "strategy": "algorithm",
+        "title": "Index the allowed filter",
+        "reason": "Reuse a membership index for the read-only array. Fall back for custom methods, holes and getters.",
+        "line": 1
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "id": "a1",
+      "objective": {
+        "goal": "speed"
+      },
+      "implementation": "builtin",
+      "focus": {
+        "file": "format.ts",
+        "line": 1,
+        "name": "formatTotals"
+      },
+      "choice": {
+        "kind": "local",
+        "language": "typescript",
+        "strategy": "cache",
+        "available": true,
+        "rewrite": {
+          "id": "reuse-constructor",
+          "strategy": "cache",
+          "title": "Reuse Intl.NumberFormat inside the loop",
+          "line": 4,
+          "reason": "Construct the same Intl.NumberFormat lazily once per call, with no cross-request state."
+        },
+        "reason": "Construct the same Intl.NumberFormat lazily once per call, with no cross-request state."
+      },
+      "patch": "7c029bb1ef5000f3358545dea124e1201741acf74a0f30098b6fe2cb4b65bb9d",
+      "paths": [
+        "format.ts"
+      ],
+      "files": {
+        "format.ts": [
+          "fadfd82839562cc55e0ee24fc7271caf80c3fddaf009e876f9a579fb8d595c3b",
+          "1b997e6c63f06f15a1311c367e9911a5bf139392a43c61c47f7baa05962f5120"
+        ]
+      },
+      "result": {
+        "checks": [
+          "test"
+        ],
+        "level": "replay",
+        "observed": {
+          "files": 0,
+          "state": 0,
+          "stdout": "exact"
+        },
+        "reason": "gain clears noise and minimum gain",
+        "replay": {
+          "capture": {
+            "targets": [
+              {
+                "callsSeen": 12,
+                "fromTests": 2,
+                "heldOut": 8,
+                "target": "format.ts::formatTotals",
+                "unusable": 0,
+                "visible": 32
+              }
+            ],
+            "tests": "passed"
+          },
+          "caught": 2,
+          "generated": 8,
+          "heldOut": 8,
+          "mutants": 2,
+          "recorded": 40,
+          "skipped": 0,
+          "targets": [
+            {
+              "counts": {
+                "caught": 2,
+                "generated": 8,
+                "heldOut": 8,
+                "mutants": 2,
+                "mutations": [
+                  {
+                    "id": "m1",
+                    "kind": "changed arithmetic",
+                    "line": 4,
+                    "mismatch": "result",
+                    "origin": "edge",
+                    "status": "caught",
+                    "tried": 2
+                  },
+                  {
+                    "id": "m2",
+                    "kind": "changed constant",
+                    "line": 4,
+                    "mismatch": "result",
+                    "origin": "edge",
+                    "status": "caught",
+                    "tried": 3
+                  }
+                ],
+                "recorded": 40,
+                "skipped": 0,
+                "witnessMix": {
+                  "edge": 31,
+                  "fuzz": 6,
+                  "raised": 0,
+                  "recorded": 1,
+                  "test": 2
+                },
+                "witnesses": 40
+              },
+              "runtime": "format.ts::formatTotals",
+              "source": "format.ts::formatTotals"
+            }
+          ],
+          "witnesses": 40
+        },
+        "status": "keep",
+        "timing": {
+          "after": 0.392345808,
+          "before": 1.661068868,
+          "goal": "speed",
+          "high": 4.444730896678779,
+          "low": 4.144863457214045,
+          "memoryRatio": 0.8511665622350817,
+          "minGain": 0.03,
+          "noise": 0.045954858062277726,
+          "resources": {
+            "cpu": {
+              "after": 0.438518,
+              "before": 1.7093180000000001,
+              "high": 4.078320616257485,
+              "low": 3.7926774338845637,
+              "noise": 0.040974446194518954,
+              "ratio": 0.25654559303769103,
+              "samples": {
+                "base": [
+                  1.720763,
+                  1.709187,
+                  1.7093180000000001,
+                  1.788417,
+                  1.7011690000000002
+                ],
+                "control": [
+                  1.7169640000000002,
+                  1.710431,
+                  1.7180220000000002,
+                  1.7216989999999999,
+                  1.752226
+                ],
+                "trial": [
+                  0.42258399999999996,
+                  0.438518,
+                  0.42934799999999995,
+                  0.450689,
+                  0.438747
+                ]
+              },
+              "saving": 0.743454406962309,
+              "unit": "seconds"
+            },
+            "gpu": null,
+            "memory": {
+              "after": 94588928,
+              "before": 111128576,
+              "high": 1.1919275482213612,
+              "low": 1.1652309423834466,
+              "noise": 0.020344287949921713,
+              "ratio": 0.8511665622350817,
+              "samples": {
+                "base": [
+                  110256128,
+                  111984640,
+                  112128000,
+                  111128576,
+                  110604288
+                ],
+                "control": [
+                  112754688,
+                  112279552,
+                  112795648,
+                  112230400,
+                  112545792
+                ],
+                "trial": [
+                  94588928,
+                  94621696,
+                  93790208,
+                  95293440,
+                  94072832
+                ]
+              },
+              "saving": 0.1488334377649183,
+              "unit": "bytes"
+            },
+            "read": {
+              "after": 0,
+              "before": 0,
+              "high": null,
+              "low": null,
+              "noise": null,
+              "ratio": null,
+              "samples": {
+                "base": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "control": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "trial": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "saving": null,
+              "unit": "bytes"
+            },
+            "resident": null,
+            "vram": null,
+            "write": {
+              "after": 0,
+              "before": 0,
+              "high": null,
+              "low": null,
+              "noise": null,
+              "ratio": null,
+              "samples": {
+                "base": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "control": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "trial": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "saving": null,
+              "unit": "bytes"
+            }
+          },
+          "samples": {
+            "base": [
+              1.6729258580000002,
+              1.652145856,
+              1.661068868,
+              1.743871535,
+              1.6415139669999999
+            ],
+            "control": [
+              1.65469491,
+              1.6459501680000002,
+              1.6672531529999999,
+              1.6702557740000001,
+              1.6973379259999999
+            ],
+            "trial": [
+              0.389463848,
+              0.392345808,
+              0.384575101,
+              0.400509744,
+              0.396035716
+            ]
+          },
+          "speedup": 4.233685779561076,
+          "recheck": {
+            "method": "exact-median-bootstrap",
+            "low": 4.144863457214045,
+            "high": 4.444730896678779,
+            "noise": 0.045954858062277726,
+            "passesTimeThreshold": true,
+            "agrees": true
+          }
+        },
+        "writes": 0
+      },
+      "verifiedAt": "2026-12-25T01:33:58.876Z"
+    }
+  ]
+}

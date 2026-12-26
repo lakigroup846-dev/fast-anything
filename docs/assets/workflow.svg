@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 388" width="1080" height="388" role="img" aria-labelledby="title desc">
+  <title id="title">Интеграционный цикл Fast Anything × River Pilot</title>
+  <desc id="desc">River Pilot с четырьмя навыками вызывает один Fast Anything CLI. Замер ведёт к пробе в приватной копии, затем к проверке, diff и отчёту. Пользователь сначала принимает решение; без явной команды apply проект не изменяется.</desc>
+  <style>
+    :root { --bg:#f4f5f0; --box:#ffffff; --soft:#e1eee4; --ink:#17281d; --muted:#4b5d50; --accent:#176548; --line:#bdcbbf; }
+    @media (prefers-color-scheme:dark) { :root { --bg:#18221a; --box:#202d23; --soft:#294c33; --ink:#e8f0e6; --muted:#bdccbc; --accent:#8de0b5; --line:#49624e; } }
+    text { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); }
+    .box { fill:var(--box); stroke:var(--line); stroke-width:1.5; }
+    .muted { fill:var(--muted); }
+    .accent { fill:var(--accent); }
+    .edge { fill:none; stroke:var(--accent); stroke-width:2; marker-end:url(#arrow); }
+    #arrow path { fill:var(--accent); }
+  </style>
+  <rect width="1080" height="388" rx="12" fill="var(--bg)"/>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+  <text class="accent" x="20" y="34" font-size="17" font-weight="650">RIVER PILOT · агент + 4 скилла → FAST ANYTHING CLI</text>
+  <text class="muted" x="20" y="61" font-size="14">Один вход для measure, inspect, scan, context, plan, go и apply</text>
+  <rect class="box" x="20" y="83" width="302" height="98" rx="10"/>
+  <text x="40" y="118" font-size="22" font-weight="650">01 · Замер</text>
+  <text class="muted" x="40" y="148" font-size="16">Реальная команда</text><text class="muted" x="40" y="170" font-size="16">Профиль горячих мест</text>
+  <path class="edge" d="M322 132H365"/>
+  <rect class="box" x="389" y="83" width="302" height="98" rx="10"/>
+  <text x="409" y="118" font-size="22" font-weight="650">02 · Проба</text>
+  <text class="muted" x="409" y="148" font-size="16">Правка в приватной копии</text><text class="muted" x="409" y="170" font-size="16">Проект не меняется</text>
+  <path class="edge" d="M691 132H734"/>
+  <rect class="box" x="758" y="83" width="302" height="98" rx="10"/>
+  <text x="778" y="118" font-size="22" font-weight="650">03 · Проверка</text>
+  <text class="muted" x="778" y="148" font-size="16">Replay · тесты · мутанты</text><text class="muted" x="778" y="170" font-size="16">Серии замеров · ресурсы</text>
+  <path class="edge" d="M909 181V213"/>
+  <rect class="box" x="758" y="227" width="302" height="98" rx="10"/>
+  <text x="778" y="262" font-size="22" font-weight="650">04 · Diff + отчёт</text>
+  <text class="muted" x="778" y="292" font-size="16">Скорость · CPU · память</text><text class="muted" x="778" y="314" font-size="16">Доказательства и ограничения</text>
+  <path class="edge" d="M758 276H715"/>
+  <rect class="box" x="389" y="227" width="302" height="98" rx="10"/>
+  <text x="409" y="262" font-size="22" font-weight="650">05 · Ваше решение</text>
+  <text class="muted" x="409" y="292" font-size="16">Прочитать результат и diff</text><text class="muted" x="409" y="314" font-size="16">Применить или отклонить</text>
+  <path class="edge" d="M389 276H346"/>
+  <rect class="box" x="20" y="227" width="302" height="98" rx="10"/>
+  <text x="40" y="262" font-size="22" font-weight="650">06 · Применение</text>
+  <text class="muted" x="40" y="292" font-size="16">apply → выбранная правка</text><text class="muted" x="40" y="314" font-size="16">без apply → оставить как есть</text>
+  <text class="muted" x="20" y="365" font-size="14">Состояние измерений по умолчанию: ~/.fast-anything, вне проекта пользователя.</text>
+</svg>
