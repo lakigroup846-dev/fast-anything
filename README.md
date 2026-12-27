@@ -1,6 +1,6 @@
 # Fast Anything × River Pilot
 
-[Что это](#что-это-и-зачем) · [Возможности](#что-уже-работает) · [Быстрый старт](#быстрый-старт) · [Сравнение](#сравнение-с-open-source) · [Roadmap](#roadmap) · [Исходник](#исходник-и-авторство)
+[Что это](#что-это-и-зачем) · [Возможности](#что-уже-работает) · [Быстрый старт](#быстрый-старт) · [Сравнение](#сравнение-с-open-source) · [Roadmap](#roadmap) · **[HTML-отчёт](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)**
 
 > **Проверенные оптимизации кода в River Pilot:** измерить команду, найти горячее место, попробовать правку в приватной копии, доказать выигрыш и показать diff.
 
@@ -10,10 +10,11 @@
 
 Основа — [Fast Anything](https://github.com/EL4CTEO/fast-anything): локальный профайлер и оптимизатор с воспроизведением реальных вызовов, проверкой поведения и детекторами ошибок. Наш слой делает его удобным для River Pilot и объединяет работу в одном цикле:
 
-```text
-команда → замер → горячее место → вариант правки в копии
-        → проверка поведения и измерений → diff → применение по решению
-```
+![Схема интеграционного цикла: River Pilot вызывает CLI; замер, проба в приватной копии, проверка, diff и отчёт, решение пользователя и только затем apply.](integration/diagrams/workflow.svg)
+
+[Открыть схему отдельно](integration/diagrams/workflow.svg) · [Увеличить HTML-отчёт →](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)
+
+**Хотите посмотреть цифры, а не только описание? [Открыть наглядный HTML-отчёт →](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)**
 
 Без отдельной команды `apply` файлы рабочего проекта не меняются. Состояние измерений хранится вне проекта — в `~/.fast-anything`.
 
@@ -39,6 +40,14 @@
 
 В контрольном прогоне на штатном примере `ts-invoices` обе модели самостоятельно прошли `inspect → scan → context → plan → go` и получили `verified`: ускорение **4.234×** у Kimi и **4.253×** у DeepSeek. Это результат конкретного примера, а не обещание такого ускорения на любом проекте.
 
+### Один пример, два измеренных результата
+
+![Медианы времени выполнения до и после оптимизации: Kimi — 1661,1 мс и 392,3 мс, ускорение 4,234 раза; DeepSeek — 1688,6 мс и 397,1 мс, ускорение 4,253 раза.](integration/diagrams/results.svg)
+
+[Открыть график отдельно](integration/diagrams/results.svg)
+
+Оптимизация `formatTotals`: переиспользование `Intl.NumberFormat`. По пять запусков на серию в каждом прогоне; точные значения, CPU, память и проверки поведения — в [HTML-отчёте](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html) и его [исходнике](integration/report.html).
+
 ## Быстрый старт
 
 ```sh
@@ -59,6 +68,10 @@ fast-anything scan --script bench     # или другая повторяема
 ```
 
 Можно работать без терминальных деталей: попросить агента в River Pilot «найди горячие места и предложи проверенную оптимизацию». Подробная установка и принципы каталога — в [`integration/README.md`](integration/README.md).
+
+## Примеры программных отчётов
+
+[Открыть GitHub Pages](https://lakigroup846-dev.github.io/fast-anything/) — оригинальные HTML-отчёты самого Fast Anything, с интерактивным flame graph, исходными JSON и SHA-256. Там же — [вики по интеграции](https://lakigroup846-dev.github.io/fast-anything/wiki/). Это отдельный сайт без `htmlpreview.github.io`; сохранённые HTML программа не подменяются нашей сводкой `integration/report.html`.
 
 ## Сравнение с Open Source
 

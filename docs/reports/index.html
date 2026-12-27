@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Два оригинальных HTML-отчёта Fast Anything 4.0.1: Kimi и DeepSeek, реальные сохранённые измерения, ресурсы и интерактивные flame graphs.">
+  <meta name="theme-color" content="#141616"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css"><title>Оригинальные отчёты CLI · Fast Anything</title>
+</head>
+<body>
+<a class="skip" href="#content">К содержимому</a>
+<header class="topbar">
+  <a class="brand" href="../" aria-label="Fast Anything, главная"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> FAST <b>ANYTHING</b></a>
+  <nav class="site-nav" aria-label="Разделы сайта"><a href="../wiki/">Вики</a><a href="../reports/" aria-current="page">Отчёты CLI</a><a href="../wiki/#method">Методика</a><a class="repository" href="https://github.com/lakigroup846-dev/fast-anything">GitHub ↗</a></nav>
+</header>
+<main id="content">
+  <div class="page-title"><p class="eyebrow">Fast Anything report · 4.0.1</p><h1>Эти отчёты<br>создала сама программа.</h1><p class="lead">Не макеты и не наши перерисовки. Два сохранённых автономных HTML-отчёта CLI, с прежним оформлением, исходными замерами, проверками и интерактивным flame graph.</p></div>
+  <div class="notice"><strong>Оригинальное содержимое.</strong> Внутри HTML ничего не подменялось: навигация сайта находится только на этой странице. Отчёты на английском, как их экспортировал CLI. Перед публикацией копии сверены с исходными HTML и JSON по SHA-256. <a href="../wiki/#export">Как CLI создаёт отчёт →</a></div>
+  <section class="cards" aria-label="Сохранённые отчёты">
+    <article class="card">
+      <p class="eyebrow">Программный HTML · Verified gain</p><div class="card-head"><h2>Kimi · formatTotals</h2><span class="arrow" aria-hidden="true">↗</span></div>
+      <div class="metric">4,23×</div><p class="context">Экономия 1 268,7 мс на запуск · пять запусков на серию</p>
+      <div class="pair"><s>1 661,1 мс</s><span aria-hidden="true">→</span><ins>392,3 мс</ins></div>
+      <div class="provenance"><p class="eyebrow">Пример ts-invoices · node report.ts</p><h3>Kimi K3.1-Pro</h3><p>Открыть оригинальный интерфейс: график времени, ресурсы, проверки, подробности попыток и flame graph.</p><p class="small mono">Сессия<br>my2bg9zo-4af9a2f1fc</p></div>
+      <p class="downloads"><a href="./kimi/"><strong>Открыть отчёт CLI ↗</strong></a><a href="./kimi/index.html" download="fast-anything-kimi.html">Скачать HTML</a><a href="./kimi/report.json">JSON</a></p>
+    </article>
+    <article class="card">
+      <p class="eyebrow">Программный HTML · Verified gain</p><div class="card-head"><h2>DeepSeek · formatTotals</h2><span class="arrow" aria-hidden="true">↗</span></div>
+      <div class="metric">4,25×</div><p class="context">Тот же reuse-constructor · пять запусков на серию</p>
+      <div class="pair"><s>1 688,6 мс</s><span aria-hidden="true">→</span><ins>397,1 мс</ins></div>
+      <div class="provenance"><p class="eyebrow">Пример ts-invoices · node report.ts</p><h3>DeepSeek V4.1-Flash</h3><p>Открыть оригинальный интерфейс: график времени, ресурсы, проверки, подробности попыток и flame graph.</p><p class="small mono">Сессия<br>my2bfjft-8c6e59206b</p></div>
+      <p class="downloads"><a href="./deepseek/"><strong>Открыть отчёт CLI ↗</strong></a><a href="./deepseek/index.html" download="fast-anything-deepseek.html">Скачать HTML</a><a href="./deepseek/report.json">JSON</a></p>
+    </article>
+  </section>
+  <section class="section" aria-labelledby="read-title">
+    <h2 id="read-title">Как исследовать результат</h2>
+    <div class="info-grid">
+      <div class="info"><span class="number">01</span><h3>Runtime</h3><p>Сначала посмотрите на все точки original, control и candidate. Вертикальные отметки — медианы; ниже — статистические пороги и шум.</p></div>
+      <div class="info"><span class="number">02</span><h3>Trial details</h3><p>Раскройте попытку, чтобы увидеть входные вызовы, проверки, точные ресурсы и обоснование результата, а не только главное число.</p></div>
+      <div class="info"><span class="number">03</span><h3>Flame graph</h3><p>Нажмите на оранжевый блок, чтобы перейти к вызовам внутри него. <strong>Up</strong> и <strong>Reset</strong> управляют исходным скриптом программы.</p></div>
+    </div>
+    <p class="hint">Даты создания сессий — 25 декабря 2026. Это сохранённые ранее измерения; новый benchmark для оформления сайта не выполнялся. Оба результата относятся только к конкретному примеру.</p>
+    <details><summary>Проверить SHA-256 HTML-копий</summary><dl><dt>Kimi HTML</dt><dd>18bd4dde0a13e0f739120f1def7ead69f988c4b55c708d4df4b36b428607cff1</dd><dt>DeepSeek HTML</dt><dd>8cdeb03025232e4097f7b9af6c3b9d2093ffe630558b720e1c80880d62002836</dd></dl></details>
+    <details><summary>Проверить SHA-256 исходных JSON</summary><dl><dt>Kimi JSON</dt><dd>c5391401a8a1e80cdf7f2362b9646429fa0e62e95a6a162182d6bf9b81f5d1d3</dd><dt>DeepSeek JSON</dt><dd>dc99d0bd21110cd2d3b789144dee4cde84e0eb9c01ae4f5b830cf9de236cc395</dd></dl></details>
+    <details><summary>Проверить откуда CLI берёт содержимое отчёта</summary><p>Функция <code>report()</code> в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/report.ts">src/report.ts</a> создаёт HTML с содержимым сессии и автономным скриптом flame graph. Команда <code>report</code> вызывает её в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/engine.ts">src/engine.ts</a>. <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/docs/cli.md#read-the-report">Документация CLI →</a></p></details>
+    <details><summary>Показать исходные файлы в репозитории</summary><p><a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/evidence/kimi.html">Kimi HTML</a> · <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/evidence/kimi.json">Kimi JSON</a></p><p><a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/evidence/deepseek.html">DeepSeek HTML</a> · <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/evidence/deepseek.json">DeepSeek JSON</a></p></details>
+  </section>
+</main>
+<footer><p>Один пример, две сессии, один и тот же rewrite. Не рейтинг моделей.<br>Применение любой правки требует ревью diff и явного <code>apply</code>.</p><a href="../wiki/#method">Ограничения результатов ↗</a></footer>
+</body>
+</html>
