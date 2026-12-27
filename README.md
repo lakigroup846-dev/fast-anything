@@ -1,6 +1,6 @@
 # Fast Anything × River Pilot
 
-[Что это](#что-это-и-зачем) · [Возможности](#что-уже-работает) · [Быстрый старт](#быстрый-старт) · [Сравнение](#сравнение-с-open-source) · [Roadmap](#roadmap) · **[HTML-отчёт](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)**
+[Что это](#что-это-и-зачем) · [Возможности](#что-уже-работает) · [Быстрый старт](#быстрый-старт) · [Сравнение](#сравнение-с-open-source) · [Roadmap](#roadmap) · **[Отчёты CLI](https://lakigroup846-dev.github.io/fast-anything/reports/)**
 
 > **Проверенные оптимизации кода в River Pilot:** измерить команду, найти горячее место, попробовать правку в приватной копии, доказать выигрыш и показать diff.
 
@@ -12,9 +12,9 @@
 
 ![Схема интеграционного цикла: River Pilot вызывает CLI; замер, проба в приватной копии, проверка, diff и отчёт, решение пользователя и только затем apply.](integration/diagrams/workflow.svg)
 
-[Открыть схему отдельно](integration/diagrams/workflow.svg) · [Увеличить HTML-отчёт →](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)
+[Открыть схему отдельно](integration/diagrams/workflow.svg) · [Открыть отчёт программы →](https://lakigroup846-dev.github.io/fast-anything/reports/)
 
-**Хотите посмотреть цифры, а не только описание? [Открыть наглядный HTML-отчёт →](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html)**
+**Хотите посмотреть цифры, а не только описание? [Открыть оригинальные HTML-отчёты →](https://lakigroup846-dev.github.io/fast-anything/reports/)**
 
 Без отдельной команды `apply` файлы рабочего проекта не меняются. Состояние измерений хранится вне проекта — в `~/.fast-anything`.
 
@@ -46,7 +46,7 @@
 
 [Открыть график отдельно](integration/diagrams/results.svg)
 
-Оптимизация `formatTotals`: переиспользование `Intl.NumberFormat`. По пять запусков на серию в каждом прогоне; точные значения, CPU, память и проверки поведения — в [HTML-отчёте](https://htmlpreview.github.io/?https://github.com/lakigroup846-dev/fast-anything/blob/main/integration/report.html) и его [исходнике](integration/report.html).
+Оптимизация `formatTotals`: переиспользование `Intl.NumberFormat`. По пять запусков на серию в каждом прогоне; точные значения, CPU, память и проверки поведения — в [оригинальных HTML-отчётах Fast Anything](https://lakigroup846-dev.github.io/fast-anything/reports/) и их [исходных JSON](integration/evidence/).
 
 ## Быстрый старт
 
@@ -109,7 +109,6 @@ fast-anything scan --script bench     # или другая повторяема
 Наша разработка находится в [`integration/`](integration/README.md). В корне репозитория сохранён неизменённый снимок исходного Fast Anything, который служит основой и эталоном для сравнения.
 
 - Исходный проект и автор: **[EL4CTEO / Fast Anything](https://github.com/EL4CTEO/fast-anything)**.
-- Копия, от которой мы взяли снимок: **[Jibbscript / fast-anything](https://github.com/Jibbscript/fast-anything)**.
 - Заморожено: **26 декабря 2026**, версия **4.0.1**.
 - Точный upstream-коммит: [`36630542`](https://github.com/EL4CTEO/fast-anything/tree/36630542c4b1325336e7cb7f14457fc0bec46750); метаданные — [`integration/FROZEN.json`](integration/FROZEN.json).
 
