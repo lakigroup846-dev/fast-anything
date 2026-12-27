@@ -14,7 +14,7 @@
 </header>
 <main id="content">
   <div class="page-title"><p class="eyebrow">Документация интеграции</p><h1>Как появляется<br>проверенная оптимизация.</h1><p class="lead">Не генерация красивого ответа, а измеряемый рабочий цикл с воспроизводимыми артефактами. Ниже — что именно вы видите в примерах и как его исследовать.</p></div>
-  <nav class="toc" aria-label="Содержание"><a href="#workflow">01 · Цикл</a><a href="#export">02 · Экспорт</a><a href="#evidence">03 · Примеры</a><a href="#method">04 · Методика</a><a href="#sources">05 · Исходники</a><a href="#roadmap">06 · Roadmap</a></nav>
+  <nav class="toc" aria-label="Содержание"><a href="#workflow">01 · Цикл</a><a href="#export">02 · Экспорт</a><a href="#evidence">03 · Примеры</a><a href="#measurement">04 · Что замеряем</a><a href="#method">05 · Методика</a><a href="#sources">06 · Исходники</a><a href="#roadmap">07 · Roadmap</a></nav>
   <section class="section" id="workflow" aria-labelledby="workflow-title">
     <p class="eyebrow">01 / Рабочий цикл</p><h2 id="workflow-title">От горячего места до решения пользователя</h2>
     <p>Профайлер измеряет команду, находит горячее место и предлагает варианты. Пробная правка выполняется в приватной копии; затем Fast Anything проверяет результат и сохраняет артефакты. Без отдельной команды <code>apply</code> исходный проект не изменяется.</p>
@@ -49,8 +49,47 @@
     <h3>Сохранённые отчёты и кураторская сводка — разные вещи</h3>
     <p>В репозитории дополнительно есть <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/report.html">русская сводка интеграции</a>. Она подготовлена отдельно для объяснения архитектуры и метрик. В разделе <strong>«Отчёты CLI» мы не выдаём её за результат генератора</strong>: там опубликованы только программные HTML и JSON.</p>
   </section>
+  <section class="section" id="measurement" aria-labelledby="measurement-title">
+    <p class="eyebrow">04 / Языки и функции</p><h2 id="measurement-title">Что замеряем: реальные функции, а не заранее заданный список</h2>
+    <p><strong>Список языков задан явно, а функции определяются по конкретному запуску.</strong> Нет заранее составленного набора функций вроде <code>format</code>, <code>parse</code> или <code>sort</code>, которые программа всегда тестирует. Сначала нужен повторяемый сценарий: например, <code>fast-anything scan -- node report.ts</code>.</p>
+    <h3>Как выбирается кандидат</h3>
+    <ol>
+      <li>По умолчанию программа выполняет <strong>три чистых запуска</strong>, затем один профильный. Полный scan дополнительно подсчитывает вызовы и разные аргументы у до 40 наиболее затратных функций проекта.</li>
+      <li>Профилирование собирает собственное и совокупное время функций, а не только статические имена. Кандидаты ранжируются по доле и собственному времени; для цели памяти учитываются наблюдаемые аллокации.</li>
+      <li>После выбора функции время до/после измеряется отдельными сериями <strong>на исходной и изменённой программе без профилирующих проб</strong>. Это не сравнение двух условных оценок из flame graph.</li>
+    </ol>
+    <div class="notice"><strong>Эвристика выбирает область эксперимента, а не доказывает ускорение.</strong> Паттерны вроде цикла, повторного создания объектов или повторяющихся аргументов подсказывают правку. Выигрыш подтверждается повторными замерами и проверками. При <code>level: workload</code> перечисленные файлы — лишь возможная область анализа, а не измеренные горячие функции.</div>
+    <h3>Что программа увидела в опубликованном примере</h3>
+    <p>Это символы из сохранённой сессии Kimi на <code>node report.ts</code>, а не универсальный список функций для всех прогонов. Процент — доля измеренного self time; вызовы подсчитаны отдельной инструментацией.</p>
+    <div class="table-wrap"><table><thead><tr><th>Символ</th><th>Наблюдение в этом запуске</th><th>Что делает программа</th></tr></thead><tbody>
+      <tr><td><code>format.ts::formatTotals</code></td><td>75,2% self time · 12 вызовов · 4 разных набора аргументов</td><td>Выбран для эксперимента; встроенное правило предлагает повторно использовать <code>Intl.NumberFormat</code>.</td></tr>
+      <tr><td><code>filter.ts::allowedAccounts</code></td><td>13,0% self time · 12 вызовов · 4 разных набора аргументов</td><td>Другой измеренный кандидат; правило предлагает индекс для проверки принадлежности.</td></tr>
+      <tr><td><code>report.ts::(module)</code></td><td>0,7% self time; совокупное время модуля отдельно</td><td>Символ модуля, а не вызываемая прикладная функция; не становится целью replay.</td></tr>
+    </tbody></table></div>
+    <p class="hint">Здесь измерялась прикладная функция <code>formatTotals</code>. <code>Intl.NumberFormat</code> — конструктор, создание которого оптимизировали, а не заранее заданный микробенчмарк. Числа выше относятся к профилю; результат до/после опубликован <a href="../reports/kimi/">в исходном отчёте Fast Anything</a>, а символы — <a href="../reports/kimi/report.json">в его JSON</a>.</p>
+    <h3>Языки: четыре разных уровня поддержки</h3>
+    <p>Распознавание расширения файла, профилирование функций и replay — не одно и то же. На результат также влияют установленный toolchain, устройство проекта и поддерживаемая сигнатура функции.</p>
+    <div class="table-wrap"><table><thead><tr><th>Уровень</th><th>Языки и среды</th><th>Что именно это означает</th></tr></thead><tbody>
+      <tr><td><strong>Интегрированные profile + replay</strong></td><td>Python · JavaScript / TypeScript (Node.js)</td><td>Именованные поддерживаемые функции, вызовы и аргументы, наблюдаемые записи; для совместимых сценариев сканируется <code>level: replay</code>.</td></tr>
+      <tr><td><strong>Штатная карта и runtime-адаптеры</strong></td><td>Три языка выше + Rust, C, C++, C#, Go, Ruby, PHP, PowerShell, Java, R, Swift, Kotlin, Dart, Scala, Lua, Shell, Vue, Svelte — <strong>21 язык</strong>. CUDA обрабатывается через C-family.</td><td>Карта исходников и доступные профайлеры конкретной среды. Для Vue/Svelte есть ограничения по SSR и функциям скрипта; для CUDA хост-профиль не измеряет выполнение kernel на устройстве.</td></tr>
+      <tr><td><strong>Автоматические replay-пробы</strong></td><td><strong>46 языковых семейств</strong>, включая Rust, Go, Java, Kotlin, C-family, Swift, Perl, Lua/Luau, Tcl, Zig, Fortran, Clojure, Erlang, Elixir, Haskell, Julia и другие</td><td>Replay только поддерживаемых сигнатур, достигнутых исходным запуском. Это не обещание автоматически вызвать любую функцию любого проекта.</td></tr>
+      <tr><td><strong>Произвольный исполняемый сценарий</strong></td><td>Любой язык и runtime, включая неизвестный программе</td><td>Замер всей команды; при необходимости — <code>--whole</code>, stdin-кейсы, собственный профиль или <code>fast-replay.json</code>. Нужны повторяемые наблюдаемые результаты.</td></tr>
+    </tbody></table></div>
+    <details><summary>Показать все 61 распознаваемых семейства исходников</summary>
+      <p class="small mono">Python · JavaScript · TypeScript · Ruby · PHP · Java · Kotlin · Go · Rust · Zig · C · C++ · CUDA · Swift · C# · R · PowerShell · Lua · Luau · Julia · Scala · Dart · Elixir · Erlang · Haskell · OCaml · Clojure · F# · Visual Basic · Perl · Shell · Batch · Fortran · Nim · Groovy · Crystal · Objective-C · D · Odin · Pascal · GDScript · Solidity · SQL · CSS · Vue · Svelte · Assembly · WebAssembly · JVM assembly · COBOL · Racket · Scheme · Common Lisp · Haxe · V · Tcl · Gleam · Elm · VHDL · SystemVerilog · Mojo.</p>
+      <p class="hint"><strong>61 семья в реестре не означает 61 полностью автоматический профайлер.</strong> Это полный список распознаваемых семейств; часть использует собственный driver или stdin-кейсы.</p>
+    </details>
+    <pre><code># Проверить сборку и нужный язык без запуска проекта
+fast-anything languages --language .py
+fast-anything languages --language typescript
+
+# Узнать, что видно в конкретном запуске
+fast-anything scan --json -- node report.ts
+fast-anything context --session ID --json</code></pre>
+    <p class="hint">Фактические функции смотрите в <code>scan.hot</code> и в <code>sources</code> сохранённого отчёта, а уровень доказательств — в <code>level</code>. Полная матрица выводится <code>fast-anything languages --details</code>; источники описания — <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/docs/languages.md">документация языков</a> и <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/src/insights.ts">ранжирование кандидатов</a>.</p>
+  </section>
   <section class="section" id="method" aria-labelledby="method-title">
-    <p class="eyebrow">04 / Методика и границы</p><h2 id="method-title">Что доказано — и что нет</h2>
+    <p class="eyebrow">05 / Методика и границы</p><h2 id="method-title">Что доказано — и что нет</h2>
     <ul>
       <li><strong>Измерено на конкретной нагрузке.</strong> Скорость и ресурсы не обобщаются на другие команды, проекты, интеграции или качество моделей.</li>
       <li><strong>Один и тот же пример.</strong> Это не независимый сравнительный benchmark моделей и не рейтинг агентов.</li>
@@ -61,12 +100,12 @@
     <p>Оригинальный механизм генерации виден в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/report.ts"><code>src/report.ts</code></a>, связь команды <code>report</code> с экспортом — в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/engine.ts"><code>src/engine.ts</code></a>. Сохранённые HTML не переписывались для изменения этих значений.</p>
   </section>
   <section class="section" id="sources" aria-labelledby="sources-title">
-    <p class="eyebrow">05 / Авторство</p><h2 id="sources-title">Исходники и неизменяемая основа</h2>
+    <p class="eyebrow">06 / Авторство</p><h2 id="sources-title">Исходники и неизменяемая основа</h2>
     <p>Основа — <a href="https://github.com/EL4CTEO/fast-anything">EL4CTEO / Fast Anything</a>, зафиксированная на версии <strong>4.0.1</strong>. Наш проект — <a href="https://github.com/lakigroup846-dev/fast-anything">интеграция с River Pilot</a>, размещающая новые материалы отдельно от снимка upstream. Сохранённые исходные отчёты можно проверить по <a href="https://github.com/lakigroup846-dev/fast-anything/tree/docs/visual-overview/integration/evidence">каталогу evidence</a>.</p>
     <p>При публикации новых примеров не нужно менять upstream: программа создаёт HTML, а каталог сайта хранит побайтовые копии и явные ссылки на первичные сессии и хеши. Исторические значения не заменяются на свежие без создания нового подтверждённого запуска.</p>
   </section>
   <section class="section" id="roadmap" aria-labelledby="roadmap-title">
-    <p class="eyebrow">06 / Планы, не реализованные возможности</p><h2 id="roadmap-title">Идеи других инструментов</h2>
+    <p class="eyebrow">07 / Планы, не реализованные возможности</p><h2 id="roadmap-title">Идеи других инструментов</h2>
     <p>Это направления заимствования, а не заявления о том, что они уже реализованы нашей интеграцией.</p>
     <div class="table-wrap"><table><thead><tr><th>Источник идеи</th><th>Что предлагается перенять</th><th>Ожидаемая польза</th></tr></thead><tbody>
       <tr><td><strong>CodSpeed, Bencher</strong></td><td>Более спокойные CI-замеры, история и пороги регрессий.</td><td>Отличать деградацию от шума и наблюдать динамику между версиями.</td></tr>
