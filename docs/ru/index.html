@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Fast Anything × River Pilot: оригинальные HTML-отчёты CLI о проверенных оптимизациях, методика и исходные данные.">
+  <link rel="alternate" hreflang="en" href="../"><meta name="theme-color" content="#141616"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../assets/site.css"><title>Fast Anything × River Pilot</title>
+</head>
+<body>
+<a class="skip" href="#content">К содержимому</a>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Fast Anything, главная"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> FAST <b>ANYTHING</b></a>
+  <nav class="site-nav" aria-label="Разделы сайта">
+    <a href="./wiki/">Вики</a><a href="./reports/">Отчёты CLI</a><a href="./wiki/#method">Методика</a>
+    <a class="repository" href="https://github.com/lakigroup846-dev/fast-anything">GitHub ↗</a>
+    <nav class="language-switch" aria-label="Язык"><a href="../" hreflang="en" lang="en">English</a><span aria-current="page">Русский</span></nav>
+  </nav>
+</header>
+<main id="content">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">River Pilot · интеграция</p>
+      <h1>Быстрее.<br>Но сначала —<br>доказательства.</h1>
+      <p class="lead">Измерить реальную команду, попробовать оптимизацию в приватной копии, проверить поведение и показать разницу. Ваш проект меняется только после явного <code>apply</code>.</p>
+      <div class="button-row"><a class="button primary" href="./reports/">Открыть оригинальные отчёты <span aria-hidden="true">↗</span></a><a class="button" href="./wiki/">Как это работает</a></div>
+    </div>
+    <aside class="side-note">
+      <span class="label">Здесь — настоящий вывод программы</span>
+      <strong>HTML, созданный самим Fast Anything.</strong>
+      Сохранённый дизайн, интерактивный flame graph, исходные замеры и проверки. Не макет и не стилизованная копия отчёта.
+    </aside>
+  </section>
+  <section class="stats" aria-label="Сохранённые результаты на одном примере">
+    <div class="stat"><strong>4,23×</strong><span>Kimi · formatTotals · сохранённый прогон</span></div>
+    <div class="stat"><strong>4,25×</strong><span>DeepSeek · formatTotals · сохранённый прогон</span></div>
+  </section>
+  <section class="section" aria-labelledby="examples-title">
+    <div class="section-head"><div><p class="eyebrow">Примеры, а не обещания</p><h2 id="examples-title">Два прогона. Оригинальные отчёты.</h2></div><p class="subtle">Один штатный пример <code>ts-invoices</code>, Fast Anything 4.0.1. Результаты двух сохранённых запусков, а не новый benchmark и не соревнование моделей.</p></div>
+    <div class="cards">
+      <a class="card" href="../reports/kimi/">
+        <p class="eyebrow">Оригинальный HTML · CLI 4.0.1</p><div class="card-head"><h3>Kimi · formatTotals</h3><span class="arrow" aria-hidden="true">↗</span></div>
+        <div class="metric">4,23×</div><p class="context">Verified gain · 1 268,7 мс экономии на запуск</p>
+        <div class="pair"><s>1 661,1 мс</s><span aria-hidden="true">→</span><ins>392,3 мс</ins></div>
+      </a>
+      <a class="card" href="../reports/deepseek/">
+        <p class="eyebrow">Оригинальный HTML · CLI 4.0.1</p><div class="card-head"><h3>DeepSeek · formatTotals</h3><span class="arrow" aria-hidden="true">↗</span></div>
+        <div class="metric">4,25×</div><p class="context">Verified gain · тот же переиспользуемый Intl.NumberFormat</p>
+        <div class="pair"><s>1 688,6 мс</s><span aria-hidden="true">→</span><ins>397,1 мс</ins></div>
+      </a>
+    </div>
+    <p class="hint">Клик открывает сохранённый отчёт самой программы. Его интерфейс на английском и остаётся без изменений.</p>
+  </section>
+  <section class="section" aria-labelledby="inside-title">
+    <h2 id="inside-title">Что можно изучить внутри отчёта</h2>
+    <div class="info-grid">
+      <div class="info"><span class="number">01 / Время</span><h3>Серии, а не один секундомер</h3><p>Точки запусков original, control и candidate, медианы, интервал ускорения и естественная вариация.</p></div>
+      <div class="info"><span class="number">02 / Проверки</span><h3>Поведение до и после</h3><p>Call replay, тесты, сравнение ресурсов, параметры каждой попытки и причина выбора победителя.</p></div>
+      <div class="info"><span class="number">03 / Flame graph</span><h3>Горячие места внутри выполнения</h3><p>Клик по элементу раскрывает вызовы ниже. Кнопки Up и Reset возвращают обзор; все данные уже внутри HTML.</p></div>
+    </div>
+    <div class="notice"><strong>Область результата:</strong> эти числа относятся к <code>formatTotals</code> и двум конкретным сохранённым запускам. Они не гарантируют такой прирост на любом проекте и не заменяют ревизию diff и тесты вашего приложения.</div>
+  </section>
+</main>
+<footer><p>Fast Anything 4.5 × River Pilot. Сохранённые отчёты созданы CLI 4.0.1; эта страница — только навигация и пояснения.<br><a href="./wiki/#sources">Происхождение кода</a> · <a href="./wiki/#method">Ограничения проверки</a> · <a href="./wiki/#measurement">Что мы замеряем</a></p><a href="./reports/">Примеры отчётов ↗</a></footer>
+</body>
+</html>

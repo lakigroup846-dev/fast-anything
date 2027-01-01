@@ -48,4 +48,4 @@ Report the measured before and after values, checks, limitations, session ID and
 
 ## Deliver within the user's request
 
-For authorized delivery, confirm the current verified winner matches the reviewed patch. Call `fast_apply` with that session. Rebuild emitted TypeScript or custom ports as specified, then recheck the application. For an authorized rollback use `fast_undo` with the same session ID. If source drift is detected, preserve later user edits and explain the conflict.
+For authorized delivery, inspect the reviewed patch with `fast-anything diff --session ID --attempt a1 --json --compact`, then confirm the verified winner is still that attempt. Call `fast_apply` with both identifiers; the CLI equivalent is `fast-anything apply --session ID --attempt a1 --json --compact`. Rebuild emitted TypeScript or custom ports as specified, then recheck the application. For an authorized rollback use `fast_undo` with the same session ID. If source drift is detected, preserve later user edits and explain the conflict.

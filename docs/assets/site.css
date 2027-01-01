@@ -17,6 +17,7 @@ main,footer,.topbar{width:min(1160px,calc(100% - 56px));margin-inline:auto}
 .site-nav{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 25px;font:12px/1.6 var(--mono);letter-spacing:.3px}
 .site-nav a{color:var(--muted);text-decoration:none}.site-nav a[aria-current="page"],.site-nav a:hover{color:var(--green)}
 .site-nav .repository{border:1px solid var(--line);padding:8px 12px;border-radius:5px;color:var(--text)}
+.language-switch{display:inline-flex;align-items:center;gap:12px;border-inline-start:1px solid var(--line);padding-inline-start:20px;white-space:nowrap}.site-nav .language-switch a,.language-switch span{color:var(--green)}
 .hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(250px,.75fr);gap:60px;align-items:end;padding:75px 0 50px;border-bottom:1px solid var(--line)}
 .eyebrow,.label{font:11px/1.65 var(--mono);letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
 .eyebrow{color:var(--green);margin:0 0 14px}.eyebrow::before{content:"●";margin-right:8px}
