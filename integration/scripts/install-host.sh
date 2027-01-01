@@ -35,7 +35,7 @@ for tool in node npm npx corepack; do
 done
 export PATH="$PREFIX/bin:$PATH"
 
-npm install -g --prefix "$PREFIX" @el4cteo/fast-anything
+npm install -g --prefix "$PREFIX" @el4cteo/fast-anything@4.5.0
 
 if ! command -v python >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
   ln -sfn "$(readlink -f "$(command -v python3)")" "$PREFIX/bin/python"

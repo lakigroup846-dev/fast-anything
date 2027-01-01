@@ -1,23 +1,26 @@
-# Сайт GitHub Pages
+# Static GitHub Pages site
 
-Это статический сайт проекта, доступный по адресу:
-https://lakigroup846-dev.github.io/fast-anything/
+**English (default)** · **[Русский](README.ru.md)**
 
-Он не требует JavaScript-сборки, внешних библиотек, CDN или HTML-preview. GitHub Pages публикует каталог `/docs`; файл `.nojekyll` отключает дополнительную Jekyll-обработку.
+Published at <https://lakigroup846-dev.github.io/fast-anything/>.
 
-## Разделы
+The project site is static: no JavaScript build, external libraries, CDN, or HTML-preview service is required. GitHub Pages publishes `/docs`; `.nojekyll` disables extra Jekyll processing.
 
-- `index.html` — краткая точка входа.
-- `wiki/index.html` — описание цикла, экспорта отчёта, языковой поддержки, эвристики выбора функций, ограничений и принадлежности кода.
-- `reports/index.html` — каталог примеров с хешами и ссылками на источники.
-- `assets/site.css` — общее оформление только страниц сайта.
+## Languages and sections
 
-## Оригинальные отчёты CLI
+- English is the default at `/`, `/wiki/`, and `/reports/`.
+- Russian is available by explicit navigation links at `/ru/`, `/ru/wiki/`, and `/ru/reports/`.
+- Static `<a>` links provide language switching without JavaScript. Each language links back to its counterpart.
+- `wiki/index.html` explains the workflow, report export, language support, candidate selection, evidence limits, and provenance.
+- `reports/index.html` is the catalog of examples, source links, and hashes.
+- `assets/site.css` styles only our navigation pages.
 
-В `reports/<model>/index.html` находятся побайтовые копии HTML, созданных самим Fast Anything 4.0.1. Рядом сохранены исходные `report.json`. Перед публикацией сравниваются SHA-256 с `integration/evidence/<model>.html` и `<model>.json`.
+## Original CLI reports
 
-**Не редактировать интерфейс, стили, числа, CSP или скрипт отчёта при обновлении оформления сайта.** Навигация остаётся на лендинге каталога отчётов; содержимое программного HTML не подменяется руками. Для публикации нового отчёта сначала нужен реальный сохранённый запуск `fast-anything report`, затем побайтовая копия и проверка идентичности.
+`reports/<model>/index.html` contains byte-for-byte copies of HTML produced by Fast Anything 4.0.1, beside the original `report.json`. Before publishing, both are compared with `integration/evidence/<model>.html` and `.json` using SHA-256.
 
-Сводка `integration/report.html` — отдельный кураторский документ, а не автоматически сгенерированный отчёт. Она не выдаётся за пример программного HTML в разделе `reports/`.
+**Do not edit a report's interface, styling, values, CSP, or script when changing this site.** Keep navigation on the report-catalog page; never manually substitute generated report content. A new publication requires an actual saved `fast-anything report` run, followed by a byte-for-byte copy and identity check.
 
-Публикация из отдельной рабочей ветки не означает merge в `main`. После переноса сайта в основную ветку источник Pages можно переключить на неё по согласованию; содержимое при этом не меняется.
+`integration/report.html` is a separate curated document, not a program-generated report. It is not listed as generated HTML under `reports/`.
+
+Publishing a site branch does not merge it into `main` or change the configured Pages source. Keep upstream documentation and the stated Pages deployment policy intact.

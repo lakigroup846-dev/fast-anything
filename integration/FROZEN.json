@@ -1,7 +1,9 @@
 {
   "upstream_repository": "https://github.com/EL4CTEO/fast-anything",
-  "upstream_commit": "36630542c4b1325336e7cb7f14457fc0bec46750",
-  "upstream_version": "4.0.1",
-  "frozen_at": "2026-12-26T21:36:00Z",
-  "policy": "Upstream code is frozen unchanged. New work belongs in integration/ or on integration branches, not in upstream files."
+  "upstream_commit": "90168251c8e7bf06770513b8223fdf5a50fb9150",
+  "upstream_version": "4.5.0",
+  "upstream_release_commit": "2a7406e9eae346230cd496a39cfb52cd2d6fbaa0",
+  "previous_upstream_commit": "36630542c4b1325336e7cb7f14457fc0bec46750",
+  "frozen_at": "2027-01-01T16:10:49Z",
+  "policy": "Upstream is pinned to its exact source commit; local product changes are deliberate and tested. Integration-specific work belongs in integration/ or on integration branches. Historical measurements retain their recorded CLI version."
 }

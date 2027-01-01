@@ -1,119 +1,119 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Как Fast Anything и River Pilot измеряют, проверяют и применяют оптимизации; происхождение опубликованных отчётов.">
+  <meta name="description" content="How Fast Anything and River Pilot measure, verify, and apply optimizations; provenance of the published reports.">
   <meta name="theme-color" content="#141616"><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-  <link rel="stylesheet" href="../assets/site.css"><title>Вики · Fast Anything × River Pilot</title>
+  <link rel="stylesheet" href="../assets/site.css"><link rel="alternate" hreflang="ru" href="../ru/wiki/"><title>Wiki · Fast Anything × River Pilot</title>
 </head>
 <body>
-<a class="skip" href="#content">К содержимому</a>
+<a class="skip" href="#content">Skip to content</a>
 <header class="topbar">
-  <a class="brand" href="../" aria-label="Fast Anything, главная"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> FAST <b>ANYTHING</b></a>
-  <nav class="site-nav" aria-label="Разделы сайта"><a href="../wiki/" aria-current="page">Вики</a><a href="../reports/">Отчёты CLI</a><a href="#method">Методика</a><a class="repository" href="https://github.com/lakigroup846-dev/fast-anything">GitHub ↗</a></nav>
+  <a class="brand" href="../" aria-label="Fast Anything home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> FAST <b>ANYTHING</b></a>
+  <nav class="site-nav" aria-label="Site sections"><a href="../wiki/" aria-current="page">Wiki</a><a href="../reports/">CLI reports</a><a href="#method">Methodology</a><a class="repository" href="https://github.com/lakigroup846-dev/fast-anything">GitHub ↗</a><nav class="language-switch" aria-label="Language"><span aria-current="page">English</span><a href="../ru/wiki/" hreflang="ru" lang="ru">Русский</a></nav></nav>
 </header>
 <main id="content">
-  <div class="page-title"><p class="eyebrow">Документация интеграции</p><h1>Как появляется<br>проверенная оптимизация.</h1><p class="lead">Не генерация красивого ответа, а измеряемый рабочий цикл с воспроизводимыми артефактами. Ниже — что именно вы видите в примерах и как его исследовать.</p></div>
-  <nav class="toc" aria-label="Содержание"><a href="#workflow">01 · Цикл</a><a href="#export">02 · Экспорт</a><a href="#evidence">03 · Примеры</a><a href="#measurement">04 · Что замеряем</a><a href="#method">05 · Методика</a><a href="#sources">06 · Исходники</a><a href="#roadmap">07 · Roadmap</a></nav>
+  <div class="page-title"><p class="eyebrow">Integration documentation</p><h1>How an optimization<br>becomes verified.</h1><p class="lead">Not just a polished answer: a measurable workflow with reproducible artifacts. Here is what the examples show and how to explore the evidence.</p></div>
+  <nav class="toc" aria-label="Contents"><a href="#workflow">01 · Cycle</a><a href="#export">02 · Export</a><a href="#evidence">03 · Examples</a><a href="#measurement">04 · Measurement</a><a href="#method">05 · Method</a><a href="#sources">06 · Sources</a><a href="#roadmap">07 · Roadmap</a></nav>
   <section class="section" id="workflow" aria-labelledby="workflow-title">
-    <p class="eyebrow">01 / Рабочий цикл</p><h2 id="workflow-title">От горячего места до решения пользователя</h2>
-    <p>Профайлер измеряет команду, находит горячее место и предлагает варианты. Пробная правка выполняется в приватной копии; затем Fast Anything проверяет результат и сохраняет артефакты. Без отдельной команды <code>apply</code> исходный проект не изменяется.</p>
-    <a href="../assets/workflow.svg"><img class="workflow" src="../assets/workflow.svg" alt="River Pilot вызывает Fast Anything CLI: замер, проба в приватной копии, проверка, diff и отчёт, решение пользователя и только затем применение."></a>
-    <p class="hint">Нажмите на схему, чтобы открыть её отдельно и увеличить.</p>
+    <p class="eyebrow">01 / Workflow</p><h2 id="workflow-title">From a hot spot to a user decision</h2>
+    <p>The profiler measures a command, finds a hot spot, and proposes changes. A trial patch runs in a private copy; Fast Anything then verifies it and preserves the artifacts. Without a separate <code>apply</code>, your source project remains unchanged.</p>
+    <a href="../assets/workflow.en.svg"><img class="workflow" src="../assets/workflow.en.svg" alt="River Pilot invokes the Fast Anything CLI: measure, trial in a private copy, verify, diff and report, obtain the user's decision, and only then apply."></a>
+    <p class="hint">Open the diagram separately to zoom in.</p>
     <ol class="step-list">
-      <li><span class="number">01 / НАЙТИ</span><h3>Сначала измерить, а затем предлагать</h3><p>Команда <code>fast-anything scan --script bench</code> исследует повторяемый workload и показывает, где есть возможность улучшения. Один долгий запуск ещё не является доказательством.</p></li>
-      <li><span class="number">02 / ПРОВЕРИТЬ</span><h3>Сравнить кандидата с исходником и контролем</h3><p>Серия original — baseline. Control повторно запускает исходник, чтобы оценить естественный шум. Candidate — неинструментированная программа с предложенной правкой. Поведение проверяется отдельно replay, тестами и выявлением ошибок.</p></li>
-      <li><span class="number">03 / ПРИНЯТЬ РЕШЕНИЕ</span><h3>Показать результат, оставить выбор человеку</h3><p>Наблюдаемый выигрыш не означает автоматическое применение. В отчёте видны diff, работа каждой попытки и ограничения доказательств. <code>status: keep</code> и выбор <code>winner</code> не подменяют собой ревью вашего проекта.</p></li>
+      <li><span class="number">01 / FIND</span><h3>Measure before proposing</h3><p><code>fast-anything scan --script bench</code> studies a repeatable workload and identifies opportunities. A single slow run is not proof.</p></li>
+      <li><span class="number">02 / VERIFY</span><h3>Compare the candidate to source and control</h3><p>Original establishes the baseline. Control reruns the original to measure natural noise. Candidate runs the uninstrumented program with a proposed change. Replay, tests, and fault detection separately check behavior.</p></li>
+      <li><span class="number">03 / DECIDE</span><h3>Present the result and leave the choice to the user</h3><p>An observed improvement does not mean automatic application. Reports show the diff, trial history, and evidence limits. <code>status: keep</code> and <code>winner</code> never replace a review of your project.</p></li>
     </ol>
   </section>
   <section class="section" id="export" aria-labelledby="export-title">
-    <p class="eyebrow">02 / Программный артефакт</p><h2 id="export-title">Отчёт генерирует Fast Anything</h2>
-    <p>Для сохранённой сессии выполняется:</p>
+    <p class="eyebrow">02 / Program artifact</p><h2 id="export-title">Fast Anything generates the report</h2>
+    <p>For a saved session, run:</p>
     <pre><code>fast-anything report --session ID</code></pre>
-    <p>Идентификатор <code>ID</code> берётся из вашей сессии. Программа записывает в её каталог <strong><code>report.html</code>, <code>report.json</code> и <code>PROOF.md</code></strong>. HTML автономен: стили, результаты и данные flame graph находятся внутри файла. Это не онлайн-панель и не экспорт отдельно написанной веб-страницы.</p>
-    <div class="notice"><strong>Что опубликовано в разделе «Отчёты»:</strong> HTML и JSON скопированы из сохранённых результатов CLI <strong>побайтово</strong>. SHA-256 опубликованных файлов совпадает с исходными. Навигация сайта вынесена в отдельные страницы и не вставляется в отчёты; их язык и оформление остаются как у программы.</div>
+    <p><code>ID</code> comes from your session. The program writes <strong><code>report.html</code>, <code>report.json</code>, and <code>PROOF.md</code></strong> into its directory. HTML is self-contained: styles, results, and flame-graph data are inside the file. This is not an online dashboard or a separately written web page.</p>
+    <div class="notice"><strong>What the “Reports” section publishes:</strong> HTML and JSON copied <strong>byte for byte</strong> from saved CLI results. SHA-256 matches the originals. Site navigation lives on separate pages and is not inserted into program reports; their language and styling remain untouched.</div>
     <div class="info-grid">
-      <div class="info"><span class="number">HTML</span><h3>Интерактивное чтение</h3><p>Навигация по разделам, график времени, ресурсы, все попытки и flame graph. Скрипт предназначен только для интерактивного flame graph.</p></div>
-      <div class="info"><span class="number">JSON</span><h3>Точные исходные значения</h3><p>Первичные медианы, выборки, доверительные интервалы, CPU, память и количество проверенных вызовов. Формат пригоден для собственного анализа.</p></div>
-      <div class="info"><span class="number">PROOF.md</span><h3>Читаемая заметка</h3><p>Сам CLI также создаёт Markdown-сопровождение для сессии. На сайте дополнительно приведены пояснения и проверенные ссылки на исходники.</p></div>
+      <div class="info"><span class="number">HTML</span><h3>Interactive reading</h3><p>Sections, a timeline, resource measurements, every trial, and a flame graph. Its script implements the interactive flame graph.</p></div>
+      <div class="info"><span class="number">JSON</span><h3>Exact source values</h3><p>Raw medians, samples, confidence intervals, CPU, memory, and call-check counts. The format supports your own analysis.</p></div>
+      <div class="info"><span class="number">PROOF.md</span><h3>Readable evidence</h3><p>The CLI also generates a Markdown companion for the session. The site adds explanations and verified source links outside that generated document.</p></div>
     </div>
   </section>
   <section class="section" id="evidence" aria-labelledby="evidence-title">
-    <p class="eyebrow">03 / Опубликованные примеры</p><h2 id="evidence-title">Один пример, два независимых прогона</h2>
-    <p>Использован штатный пример <code>examples/ts-invoices</code>. Команда — <code>node report.ts</code>, функция — <code>formatTotals</code>. В обеих сессиях выбран один и тот же встроенный rewrite: повторное использование <code>Intl.NumberFormat</code>.</p>
+    <p class="eyebrow">03 / Published examples</p><h2 id="evidence-title">One example, two independent runs</h2>
+    <p>The standard <code>examples/ts-invoices</code> example runs <code>node report.ts</code> on <code>formatTotals</code>. Both sessions selected the same built-in rewrite: reusing <code>Intl.NumberFormat</code>.</p>
     <div class="cards">
-      <a class="card" href="../reports/kimi/"><p class="eyebrow">Сгенерировано Fast Anything</p><h3>Kimi K3.1-Pro</h3><div class="metric">4,23×</div><p class="context">my2bg9zo-4af9a2f1fc · 25 декабря 2026</p><div class="pair"><s>1 661,1 мс</s><span>→</span><ins>392,3 мс</ins></div></a>
-      <a class="card" href="../reports/deepseek/"><p class="eyebrow">Сгенерировано Fast Anything</p><h3>DeepSeek V4.1-Flash</h3><div class="metric">4,25×</div><p class="context">my2bfjft-8c6e59206b · 25 декабря 2026</p><div class="pair"><s>1 688,6 мс</s><span>→</span><ins>397,1 мс</ins></div></a>
+      <a class="card" href="../reports/kimi/"><p class="eyebrow">Generated by Fast Anything</p><h3>Kimi K3.1-Pro</h3><div class="metric">4.23×</div><p class="context">my2bg9zo-4af9a2f1fc · December 25, 2026</p><div class="pair"><s>1,661.1 ms</s><span>→</span><ins>392.3 ms</ins></div></a>
+      <a class="card" href="../reports/deepseek/"><p class="eyebrow">Generated by Fast Anything</p><h3>DeepSeek V4.1-Flash</h3><div class="metric">4.25×</div><p class="context">my2bfjft-8c6e59206b · December 25, 2026</p><div class="pair"><s>1,688.6 ms</s><span>→</span><ins>397.1 ms</ins></div></a>
     </div>
-    <p class="hint">Количество запусков — пять на серию. Точные значения и методика доступны внутри каждого оригинального HTML и в его JSON.</p>
-    <h3>Сохранённые отчёты и кураторская сводка — разные вещи</h3>
-    <p>В репозитории дополнительно есть <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/report.html">русская сводка интеграции</a>. Она подготовлена отдельно для объяснения архитектуры и метрик. В разделе <strong>«Отчёты CLI» мы не выдаём её за результат генератора</strong>: там опубликованы только программные HTML и JSON.</p>
+    <p class="hint">Five executions per series. Exact values and methodology are inside each original HTML report and its JSON.</p>
+    <h3>Saved reports and curated summaries are different</h3>
+    <p>The repository also includes a <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/integration/report.html">separate curated integration summary</a>, which explains architecture and metrics. <strong>The “CLI reports” section never presents it as generated output:</strong> only program-generated HTML and JSON are published there.</p>
   </section>
   <section class="section" id="measurement" aria-labelledby="measurement-title">
-    <p class="eyebrow">04 / Языки и функции</p><h2 id="measurement-title">Что замеряем: реальные функции, а не заранее заданный список</h2>
-    <p><strong>Список языков задан явно, а функции определяются по конкретному запуску.</strong> Нет заранее составленного набора функций вроде <code>format</code>, <code>parse</code> или <code>sort</code>, которые программа всегда тестирует. Сначала нужен повторяемый сценарий: например, <code>fast-anything scan -- node report.ts</code>.</p>
-    <h3>Как выбирается кандидат</h3>
+    <p class="eyebrow">04 / Languages and functions</p><h2 id="measurement-title">Real functions, not a predetermined list</h2>
+    <p><strong>The language list is explicit; functions are determined by the individual run.</strong> There is no fixed set such as <code>format</code>, <code>parse</code>, or <code>sort</code> that the program always tests. Start with a repeatable scenario, such as <code>fast-anything scan -- node report.ts</code>.</p>
+    <h3>How a candidate is selected</h3>
     <ol>
-      <li>По умолчанию программа выполняет <strong>три чистых запуска</strong>, затем один профильный. Полный scan дополнительно подсчитывает вызовы и разные аргументы у до 40 наиболее затратных функций проекта.</li>
-      <li>Профилирование собирает собственное и совокупное время функций, а не только статические имена. Кандидаты ранжируются по доле и собственному времени; для цели памяти учитываются наблюдаемые аллокации.</li>
-      <li>После выбора функции время до/после измеряется отдельными сериями <strong>на исходной и изменённой программе без профилирующих проб</strong>. Это не сравнение двух условных оценок из flame graph.</li>
+      <li>By default, the program performs <strong>three clean runs</strong>, followed by a profiling run. A full scan also counts calls and distinct arguments for up to 40 of the most expensive project functions.</li>
+      <li>Profiling collects self and total function time, not just static names. Candidates are ranked by share and self time; observed allocations are considered for a memory target.</li>
+      <li>After selecting a function, before/after time is measured in separate series <strong>on the original and modified program without profiling probes</strong>. This is not a comparison of two estimates from a flame graph.</li>
     </ol>
-    <div class="notice"><strong>Эвристика выбирает область эксперимента, а не доказывает ускорение.</strong> Паттерны вроде цикла, повторного создания объектов или повторяющихся аргументов подсказывают правку. Выигрыш подтверждается повторными замерами и проверками. При <code>level: workload</code> перечисленные файлы — лишь возможная область анализа, а не измеренные горячие функции.</div>
-    <h3>Что программа увидела в опубликованном примере</h3>
-    <p>Это символы из сохранённой сессии Kimi на <code>node report.ts</code>, а не универсальный список функций для всех прогонов. Процент — доля измеренного self time; вызовы подсчитаны отдельной инструментацией.</p>
-    <div class="table-wrap"><table><thead><tr><th>Символ</th><th>Наблюдение в этом запуске</th><th>Что делает программа</th></tr></thead><tbody>
-      <tr><td><code>format.ts::formatTotals</code></td><td>75,2% self time · 12 вызовов · 4 разных набора аргументов</td><td>Выбран для эксперимента; встроенное правило предлагает повторно использовать <code>Intl.NumberFormat</code>.</td></tr>
-      <tr><td><code>filter.ts::allowedAccounts</code></td><td>13,0% self time · 12 вызовов · 4 разных набора аргументов</td><td>Другой измеренный кандидат; правило предлагает индекс для проверки принадлежности.</td></tr>
-      <tr><td><code>report.ts::(module)</code></td><td>0,7% self time; совокупное время модуля отдельно</td><td>Символ модуля, а не вызываемая прикладная функция; не становится целью replay.</td></tr>
+    <div class="notice"><strong>Heuristics choose an area for experimentation, not proof of a speedup.</strong> Patterns such as loops, repeated object creation, or repeated arguments suggest a patch. Repetition and checks establish the benefit. At <code>level: workload</code>, listed files are only a potential analysis area, not measured hot functions.</div>
+    <h3>What the program observed in the published example</h3>
+    <p>These symbols come from the saved Kimi session running <code>node report.ts</code>; they are not a universal list for every run. Percentages are shares of measured self time; calls were counted by separate instrumentation.</p>
+    <div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Observation in this run</th><th>How the program treats it</th></tr></thead><tbody>
+      <tr><td><code>format.ts::formatTotals</code></td><td>75.2% self time · 12 calls · 4 distinct argument sets</td><td>Chosen for an experiment; a built-in rule suggests reusing <code>Intl.NumberFormat</code>.</td></tr>
+      <tr><td><code>filter.ts::allowedAccounts</code></td><td>13.0% self time · 12 calls · 4 distinct argument sets</td><td>Another measured candidate; the rule suggests a membership index.</td></tr>
+      <tr><td><code>report.ts::(module)</code></td><td>0.7% self time; module total time measured separately</td><td>A module symbol, not an application function to invoke; not a replay target.</td></tr>
     </tbody></table></div>
-    <p class="hint">Здесь измерялась прикладная функция <code>formatTotals</code>. <code>Intl.NumberFormat</code> — конструктор, создание которого оптимизировали, а не заранее заданный микробенчмарк. Числа выше относятся к профилю; результат до/после опубликован <a href="../reports/kimi/">в исходном отчёте Fast Anything</a>, а символы — <a href="../reports/kimi/report.json">в его JSON</a>.</p>
-    <h3>Языки: четыре разных уровня поддержки</h3>
-    <p>Распознавание расширения файла, профилирование функций и replay — не одно и то же. На результат также влияют установленный toolchain, устройство проекта и поддерживаемая сигнатура функции.</p>
-    <div class="table-wrap"><table><thead><tr><th>Уровень</th><th>Языки и среды</th><th>Что именно это означает</th></tr></thead><tbody>
-      <tr><td><strong>Интегрированные profile + replay</strong></td><td>Python · JavaScript / TypeScript (Node.js)</td><td>Именованные поддерживаемые функции, вызовы и аргументы, наблюдаемые записи; для совместимых сценариев сканируется <code>level: replay</code>.</td></tr>
-      <tr><td><strong>Штатная карта и runtime-адаптеры</strong></td><td>Три языка выше + Rust, C, C++, C#, Go, Ruby, PHP, PowerShell, Java, R, Swift, Kotlin, Dart, Scala, Lua, Shell, Vue, Svelte — <strong>21 язык</strong>. CUDA обрабатывается через C-family.</td><td>Карта исходников и доступные профайлеры конкретной среды. Для Vue/Svelte есть ограничения по SSR и функциям скрипта; для CUDA хост-профиль не измеряет выполнение kernel на устройстве.</td></tr>
-      <tr><td><strong>Автоматические replay-пробы</strong></td><td><strong>46 языковых семейств</strong>, включая Rust, Go, Java, Kotlin, C-family, Swift, Perl, Lua/Luau, Tcl, Zig, Fortran, Clojure, Erlang, Elixir, Haskell, Julia и другие</td><td>Replay только поддерживаемых сигнатур, достигнутых исходным запуском. Это не обещание автоматически вызвать любую функцию любого проекта.</td></tr>
-      <tr><td><strong>Произвольный исполняемый сценарий</strong></td><td>Любой язык и runtime, включая неизвестный программе</td><td>Замер всей команды; при необходимости — <code>--whole</code>, stdin-кейсы, собственный профиль или <code>fast-replay.json</code>. Нужны повторяемые наблюдаемые результаты.</td></tr>
+    <p class="hint">The measured application function was <code>formatTotals</code>. <code>Intl.NumberFormat</code> was the constructor whose creation was optimized, not a predetermined microbenchmark. The values above belong to the profile; before/after results are in the <a href="../reports/kimi/">original Fast Anything report</a> and symbols are in its <a href="../reports/kimi/report.json">JSON</a>.</p>
+    <h3>Languages: four levels of support</h3>
+    <p>File recognition, function profiling, and replay are different capabilities. Installed toolchains, project structure, and supported function signatures also affect the result.</p>
+    <div class="table-wrap"><table><thead><tr><th>Level</th><th>Languages and environments</th><th>What it means</th></tr></thead><tbody>
+      <tr><td><strong>Integrated profile + replay</strong></td><td>Python · JavaScript / TypeScript (Node.js)</td><td>Named supported functions, call arguments, and observable records; compatible scenarios may reach <code>level: replay</code>.</td></tr>
+      <tr><td><strong>Source map and runtime adapters</strong></td><td>The three languages above plus Rust, C, C++, C#, Go, Ruby, PHP, PowerShell, Java, R, Swift, Kotlin, Dart, Scala, Lua, Shell, Vue, Svelte — <strong>21 languages</strong>. CUDA is handled by the C-family.</td><td>Source mapping and available profilers for the installed environment. Vue/Svelte have SSR and script-function restrictions. For CUDA, host profiling does not measure device-kernel execution.</td></tr>
+      <tr><td><strong>Automatic replay probes</strong></td><td><strong>46 language families</strong>, including Rust, Go, Java, Kotlin, C-family, Swift, Perl, Lua/Luau, Tcl, Zig, Fortran, Clojure, Erlang, Elixir, Haskell, Julia, and others</td><td>Replay only covers supported signatures reached by the original run. It does not promise arbitrary invocation of any function in any project.</td></tr>
+      <tr><td><strong>Any executable scenario</strong></td><td>Any language or runtime, including one unknown to the program</td><td>Whole-command measurement, with <code>--whole</code>, stdin cases, a custom profile, or <code>fast-replay.json</code> where needed. Repeatable observable results are required.</td></tr>
     </tbody></table></div>
-    <details><summary>Показать все 61 распознаваемых семейства исходников</summary>
+    <details><summary>Show all 61 recognized source families</summary>
       <p class="small mono">Python · JavaScript · TypeScript · Ruby · PHP · Java · Kotlin · Go · Rust · Zig · C · C++ · CUDA · Swift · C# · R · PowerShell · Lua · Luau · Julia · Scala · Dart · Elixir · Erlang · Haskell · OCaml · Clojure · F# · Visual Basic · Perl · Shell · Batch · Fortran · Nim · Groovy · Crystal · Objective-C · D · Odin · Pascal · GDScript · Solidity · SQL · CSS · Vue · Svelte · Assembly · WebAssembly · JVM assembly · COBOL · Racket · Scheme · Common Lisp · Haxe · V · Tcl · Gleam · Elm · VHDL · SystemVerilog · Mojo.</p>
-      <p class="hint"><strong>61 семья в реестре не означает 61 полностью автоматический профайлер.</strong> Это полный список распознаваемых семейств; часть использует собственный driver или stdin-кейсы.</p>
+      <p class="hint"><strong>61 registry families do not mean 61 fully automatic profilers.</strong> This is the full recognized-source list; some use a separate driver or stdin cases.</p>
     </details>
-    <pre><code># Проверить сборку и нужный язык без запуска проекта
+    <pre><code># Check installation and a particular language without running the project
 fast-anything languages --language .py
 fast-anything languages --language typescript
 
-# Узнать, что видно в конкретном запуске
+# Discover what is visible in an actual run
 fast-anything scan --json -- node report.ts
 fast-anything context --session ID --json</code></pre>
-    <p class="hint">Фактические функции смотрите в <code>scan.hot</code> и в <code>sources</code> сохранённого отчёта, а уровень доказательств — в <code>level</code>. Полная матрица выводится <code>fast-anything languages --details</code>; источники описания — <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/docs/languages.md">документация языков</a> и <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/src/insights.ts">ранжирование кандидатов</a>.</p>
+    <p class="hint">Inspect actual functions via <code>scan.hot</code> and <code>sources</code> in a saved report, and the evidence level via <code>level</code>. Run <code>fast-anything languages --details</code> for the complete matrix. Sources: <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/docs/languages.md">language documentation</a> and <a href="https://github.com/lakigroup846-dev/fast-anything/blob/docs/visual-overview/src/insights.ts">candidate ranking</a>.</p>
   </section>
   <section class="section" id="method" aria-labelledby="method-title">
-    <p class="eyebrow">05 / Методика и границы</p><h2 id="method-title">Что доказано — и что нет</h2>
+    <p class="eyebrow">05 / Method and boundaries</p><h2 id="method-title">What the evidence does—and does not—establish</h2>
     <ul>
-      <li><strong>Измерено на конкретной нагрузке.</strong> Скорость и ресурсы не обобщаются на другие команды, проекты, интеграции или качество моделей.</li>
-      <li><strong>Один и тот же пример.</strong> Это не независимый сравнительный benchmark моделей и не рейтинг агентов.</li>
-      <li><strong>Поведение проверено частично.</strong> Replay вызовов, тесты и мутанты важны, но не доказывают универсальную эквивалентность для всех входов.</li>
-      <li><strong>Ресурсы нужно читать в контексте.</strong> CPU time и пиковая память имеют разные единицы и собственные ограничения счётчиков ОС; точные данные находятся в JSON.</li>
-      <li><strong>Решение остаётся за пользователем.</strong> Ревью diff и тесты проекта всё равно необходимы до <code>apply</code>.</li>
+      <li><strong>One particular workload was measured.</strong> Speed and resources cannot be generalized to other commands, projects, integrations, or model quality.</li>
+      <li><strong>The same example was used.</strong> This is not an independent model benchmark or an agent leaderboard.</li>
+      <li><strong>Behavior is verified within limits.</strong> Call replay, tests, and mutants matter, but do not prove universal equivalence for all inputs.</li>
+      <li><strong>Resources need context.</strong> CPU time and peak memory use different units and have their own OS-counter limitations. Exact data is in the JSON.</li>
+      <li><strong>The user controls application.</strong> A diff review and project tests are still necessary before <code>apply</code>.</li>
     </ul>
-    <p>Оригинальный механизм генерации виден в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/report.ts"><code>src/report.ts</code></a>, связь команды <code>report</code> с экспортом — в <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/engine.ts"><code>src/engine.ts</code></a>. Сохранённые HTML не переписывались для изменения этих значений.</p>
+    <p>Report generation is visible in <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/report.ts"><code>src/report.ts</code></a>, and the report command connection is in <a href="https://github.com/lakigroup846-dev/fast-anything/blob/main/src/engine.ts"><code>src/engine.ts</code></a>. Saved HTML was not rewritten to change these values.</p>
   </section>
   <section class="section" id="sources" aria-labelledby="sources-title">
-    <p class="eyebrow">06 / Авторство</p><h2 id="sources-title">Исходники и неизменяемая основа</h2>
-    <p>Основа — <a href="https://github.com/EL4CTEO/fast-anything">EL4CTEO / Fast Anything</a>, зафиксированная на версии <strong>4.0.1</strong>. Наш проект — <a href="https://github.com/lakigroup846-dev/fast-anything">интеграция с River Pilot</a>, размещающая новые материалы отдельно от снимка upstream. Сохранённые исходные отчёты можно проверить по <a href="https://github.com/lakigroup846-dev/fast-anything/tree/docs/visual-overview/integration/evidence">каталогу evidence</a>.</p>
-    <p>При публикации новых примеров не нужно менять upstream: программа создаёт HTML, а каталог сайта хранит побайтовые копии и явные ссылки на первичные сессии и хеши. Исторические значения не заменяются на свежие без создания нового подтверждённого запуска.</p>
+    <p class="eyebrow">06 / Attribution</p><h2 id="sources-title">Sources and pinned foundation</h2>
+    <p>The base is <a href="https://github.com/EL4CTEO/fast-anything">EL4CTEO / Fast Anything</a>, updated to <strong>4.5.0 + subsequent upstream fixes</strong>, commit <code>9016825</code>. Our project provides <a href="https://github.com/lakigroup846-dev/fast-anything">River Pilot integration</a> in a separate layer. The original saved reports came from earlier version <strong>4.0.1</strong> and are preserved in the <a href="https://github.com/lakigroup846-dev/fast-anything/tree/docs/visual-overview/integration/evidence">evidence directory</a>.</p>
+    <p>Publishing new examples does not require modifying upstream: the program generates HTML, while the site catalog stores byte-identical copies and explicit links to the original sessions and hashes. Historical values never get replaced without a new verified run.</p>
   </section>
   <section class="section" id="roadmap" aria-labelledby="roadmap-title">
-    <p class="eyebrow">07 / Планы, не реализованные возможности</p><h2 id="roadmap-title">Идеи других инструментов</h2>
-    <p>Это направления заимствования, а не заявления о том, что они уже реализованы нашей интеграцией.</p>
-    <div class="table-wrap"><table><thead><tr><th>Источник идеи</th><th>Что предлагается перенять</th><th>Ожидаемая польза</th></tr></thead><tbody>
-      <tr><td><strong>CodSpeed, Bencher</strong></td><td>Более спокойные CI-замеры, история и пороги регрессий.</td><td>Отличать деградацию от шума и наблюдать динамику между версиями.</td></tr>
-      <tr><td><strong>py-spy, memray</strong></td><td>Подключение к работающему процессу и детали памяти.</td><td>Измерять живой сервис и точнее объяснять источники аллокаций.</td></tr>
-      <tr><td><strong>Clinic.js, samply</strong></td><td>Диагностика event loop, GC и callpath утечек.</td><td>Объяснять причину потерь, а не только показывать число.</td></tr>
+    <p class="eyebrow">07 / Plans, not implemented features</p><h2 id="roadmap-title">Ideas from other tools</h2>
+    <p>These are proposed directions, not claims that our integration already implements them.</p>
+    <div class="table-wrap"><table><thead><tr><th>Source of the idea</th><th>Proposed capability</th><th>Expected benefit</th></tr></thead><tbody>
+      <tr><td><strong>CodSpeed, Bencher</strong></td><td>Less noisy CI measurements, history, and regression thresholds.</td><td>Distinguish degradation from noise and follow changes between versions.</td></tr>
+      <tr><td><strong>py-spy, memray</strong></td><td>Running-process attachment and detailed memory evidence.</td><td>Measure a live service and explain allocation sources more precisely.</td></tr>
+      <tr><td><strong>Clinic.js, samply</strong></td><td>Event-loop, GC, and leak call-path diagnosis.</td><td>Explain causes of performance loss, not just show numbers.</td></tr>
     </tbody></table></div>
   </section>
 </main>
-<footer><p>Содержание описывает сохранённую интеграцию и подтверждённые примеры.<br>Планы отделены от существующих возможностей.</p><a href="../reports/">Перейти к оригинальным отчётам ↗</a></footer>
+<footer><p>This guide describes the stored integration and verified examples.<br>Planned ideas are separated from existing capabilities.</p><a href="../reports/">Explore original reports ↗</a></footer>
 </body>
 </html>
