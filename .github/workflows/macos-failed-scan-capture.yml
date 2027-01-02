@@ -1,0 +1,60 @@
+name: macOS failed scan capture
+run-name: Failed scan capture · ${{ github.sha }}
+
+# Disposable experiment: one job, on a push to this one branch. It repeats the complete, unchanged verdict
+# test at most 30 times and ends at the first scan that loses lib.mjs::unique. A loss fails the job.
+on:
+  push:
+    branches: [diagnostics/macos-focus-failed-scan]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: failed-scan-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    # "Re-run" would repeat the series without a new hypothesis.
+    if: github.run_attempt == 1
+    name: macOS Intel · capture the lost function
+    runs-on: macos-26-intel
+    # About 10 minutes to build, at most 22 until the last repetition starts, and room to end it and upload.
+    timeout-minutes: 50
+    env:
+      CARGO_NET_OFFLINE: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - name: Check the original test and the environment
+        run: node scripts/qa/failed-scan-series.mjs --check-environment
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch the locked public build dependencies
+        env:
+          CARGO_NET_OFFLINE: 'false'
+        run: cargo fetch --locked
+      - run: npm run build
+      - name: Repeat the original test until the function is lost
+        run: node scripts/qa/failed-scan-series.mjs
+      # Counters and project-relative names only. A cancelled or timed-out series keeps what it has.
+      - name: Keep the records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-scan-${{ github.run_id }}
+          path: |
+            diagnostic/failed-scan/series.json
+            diagnostic/failed-scan/run-*/tests.jsonl
+            diagnostic/failed-scan/run-*/scan-*.json
+            diagnostic/failed-scan/run-*/focus-failure-*.json
+          if-no-files-found: error
+          retention-days: 14

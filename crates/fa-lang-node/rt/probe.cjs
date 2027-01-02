@@ -524,6 +524,33 @@ function start() {
       into.notes.push(`profile diagnostic raw identities omitted=${rows.length - limit}`);
   }
 
+  /**
+   * Opt-in evidence of what V8 returned, counted before the conversion, and of what the conversion made of it
+   * (evidence.cjs). Gives the function that adds both to the report once the conversion has ended.
+   */
+  function profileEvidence(profile, report) {
+    if (process.env.FAST_PROBE_PROFILE_DIAGNOSTICS !== "1" || !(spec.interval_s > 0)) return () => {};
+    const found = { v: 1, stage: "profile", pid, thread: threadId };
+    const add = (read) => {
+      try {
+        Object.assign(found, read(require("./evidence.cjs")));
+      } catch {
+        found.failed = true;
+      }
+    };
+    const us = (seconds) => (typeof seconds === "number" ? Math.round(seconds * 1e6) : null);
+    add(({ rawEvidence }) => ({
+      requested_us: us(spec.interval_s),
+      watched_us: us(report.watched_s),
+      cpu_us: us(report.cpu_s),
+      raw: rawEvidence(profile, project.roots),
+    }));
+    return (completed) => {
+      add(({ convertedEvidence }) => ({ converted: convertedEvidence(report, completed) }));
+      report.notes.push(`profile evidence ${JSON.stringify(found)}`);
+    };
+  }
+
   const perKey = new Map(); // "kind key" -> everything counted for that question
   const EXACT_CALLS = 20; // the first calls of a kind and key always get their calling site looked up
   const SAMPLE_ONE_IN = 50; // later ones: one in 50, chosen at random so a regular pattern cannot hide a second site
@@ -894,10 +921,17 @@ function start() {
         }
         const profile = stopProfiler();
         report.wall_s = Number(hr() - startedAt) / 1e9;
-        if (profile) convertProfile(profile, report);
-        else {
-          note("the CPU profile could not be read");
-          diagnoseRawProfile(null, report);
+        const addEvidence = profileEvidence(profile, report);
+        try {
+          if (profile) convertProfile(profile, report);
+          else {
+            note("the CPU profile could not be read");
+            diagnoseRawProfile(null, report);
+          }
+          addEvidence(true);
+        } catch (error) {
+          addEvidence(false);
+          throw error;
         }
         if (spec.io) report.io = ioReport();
         const all = [...importsApi.cjs, ...esmImports()].filter((i) => i.total_s >= 0.00002).sort((a, b) => b.total_s - a.total_s).slice(0, 500);

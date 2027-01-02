@@ -40,6 +40,9 @@ export async function scan(engine: Host, o: Options, reviewPlan?: ReviewPlan) {
       mkdirSync(dir, { recursive: true });
       const { saveProfileDiagnosticSession } = await import('../session-storage.js');
       saveProfileDiagnosticSession(dir, s);
+      // That file holds the last scan only. This one keeps each scan apart.
+      const { saveScanRecord } = await import('../scan-evidence.js');
+      saveScanRecord(dir, s);
     }
     v.save(s);
     return s;

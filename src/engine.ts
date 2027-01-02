@@ -860,7 +860,15 @@ export class Engine implements Host {
     const current = inherited(s);
     const desired = requestedGoal(current, o);
     const opts = { ...resumeOptions(s.request, o, s.scan), ...desired, slowdown: desired.slowdown };
-    let p = plan(s.scan, base, opts);
+    let p: Plan;
+    try {
+      p = plan(s.scan, base, opts);
+    } catch (error) {
+      const dir = process.env.FAST_PROBE_PROFILE_DIAGNOSTICS_DIR;
+      if (process.env.FAST_PROBE_PROFILE_DIAGNOSTICS === '1' && dir && o.focus)
+        (await import('./scan-evidence.js')).saveFocusFailure(dir, s, o.focus, error);
+      throw error;
+    }
     const shouldAsk =
       command === 'plan' || (command === 'go' && (o.agent === 'codex' || o.agent === 'claude'));
     if (o.agent && shouldAsk && !o.strategy && p.choices.filter((c) => c.available).length > 1) {

@@ -230,6 +230,9 @@ pub fn measure_with_observation<'g>(
     if profiled.report_read_failed && std::env::var_os("FA_PROFILE_DIAGNOSTICS").is_some_and(|value| value == "1") {
         profile.notes.push("profile-report-read-failed".to_owned());
     }
+    if std::env::var_os("FA_PROFILE_DIAGNOSTICS").is_some_and(|value| value == "1") {
+        profile.notes.push(merge_evidence(&profile, &profiled.reports, graph));
+    }
     progress.done(&format!("{} processes reported", profile.processes));
     Ok(profile)
 }
@@ -403,6 +406,34 @@ pub fn assemble(reports: &[ProbeReport], census: &[ProbeReport], graph: Option<&
         merge.census(report);
     }
     merge.finish(reports, census, meta)
+}
+
+/// Opt-in evidence of the merge: for each project function the probes reported, the busiest first,
+/// the row it has in `profile` and whether the code map knows that row as a function. A function can
+/// be missing from a scan because it was never reported, has no row, or its row has another name.
+fn merge_evidence(profile: &Profile, reports: &[ProbeReport], graph: Option<&Graph>) -> String {
+    const MAX_ROWS: usize = 16;
+    let names = Merge { graph, ..Merge::default() };
+    let mut reported: Vec<_> = reports.iter().flat_map(|r| &r.functions).filter(|f| f.project).collect();
+    reported.sort_by(|a, b| b.total_s.total_cmp(&a.total_s));
+    let rows: Vec<_> = reported
+        .iter()
+        .take(MAX_ROWS)
+        .map(|f| {
+            let from = SymbolRef::new(&f.file, &f.name, f.line);
+            let (name, line, _) = names.resolve(&from.file, &f.name, f.line);
+            let id = SymbolRef::new(&from.file, name, line).id();
+            let merged = profile.functions.iter().find(|m| m.origin == Origin::Project && m.symbol.id() == id);
+            let known = graph.and_then(|g| g.find(&id)).is_some_and(|(_, symbol)| symbol.is_callable());
+            serde_json::json!({"reported": from, "merged": merged.map(|m| &m.symbol), "known": known})
+        })
+        .collect();
+    let project = profile.functions.iter().filter(|f| f.origin == Origin::Project).count();
+    let evidence = serde_json::json!({
+        "v": 1, "stage": "merged", "reports": reports.len(), "functions": profile.functions.len(),
+        "project": project, "omitted": reported.len() - rows.len(), "rows": rows,
+    });
+    format!("profile evidence {evidence}")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

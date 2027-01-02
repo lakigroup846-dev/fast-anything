@@ -861,6 +861,42 @@ fn a_nested_function_alone_still_gives_the_enclosing_one_its_total_time() {
 }
 
 #[test]
+fn merge_evidence_follows_each_reported_function_to_its_row() {
+    let g = graph("app.py", &[("f", 1, 30), ("walk", 40, 60)]);
+    let mut library = pf("lib/x.py", "helper", 3, 0.9, 0.9);
+    library.project = false;
+    let reports = [report(vec![
+        pf("app.py", "walk", 41, 0.2, 0.3),
+        pf("app.py", "f.<locals>.g", 5, 0.5, 0.5),
+        pf("app.py", "orphan", 99, 0.1, 0.1),
+        library,
+    ])];
+    let mut p = assemble(&reports, &[], Some(&g), meta(2.0, None));
+    p.functions.retain(|f| f.symbol.name != "orphan");
+
+    let read = |note: String| -> serde_json::Value {
+        serde_json::from_str(note.strip_prefix("profile evidence ").unwrap()).unwrap()
+    };
+    let at = |name: &str, line: u32| serde_json::json!({"file": "app.py", "name": name, "line": line});
+    assert_eq!(
+        read(merge_evidence(&p, &reports, Some(&g))),
+        serde_json::json!({
+            "v": 1, "stage": "merged", "reports": 1, "functions": 3, "project": 2, "omitted": 0,
+            "rows": [
+                {"reported": at("f.<locals>.g", 5), "merged": at("f", 1), "known": true},
+                {"reported": at("walk", 41), "merged": at("walk", 40), "known": true},
+                {"reported": at("orphan", 99), "merged": null, "known": false},
+            ],
+        })
+    );
+
+    let many = [report((1..=20).map(|n| pf("app.py", &format!("h{n}"), 100 + n, 0.1, f64::from(n))).collect())];
+    let wide = read(merge_evidence(&assemble(&many, &[], Some(&g), meta(2.0, None)), &many, Some(&g)));
+    assert_eq!((wide["rows"].as_array().unwrap().len(), wide["omitted"].as_u64()), (16, Some(4)));
+    assert_eq!(wide["rows"][0]["merged"]["name"], "h20", "the busiest first");
+}
+
+#[test]
 fn a_call_into_a_nested_function_is_not_a_recursion_but_a_real_recursion_is_kept() {
     let g = graph("app.py", &[("f", 1, 30), ("walk", 40, 60)]);
     let mut r = report(vec![

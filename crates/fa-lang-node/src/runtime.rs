@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 pub(crate) const FILES: &[(&str, &str)] = &[
     ("probe.cjs", include_str!("../rt/probe.cjs")),
     ("frames.cjs", include_str!("../rt/frames.cjs")),
+    ("evidence.cjs", include_str!("../rt/evidence.cjs")),
     ("layout.cjs", include_str!("../rt/layout.cjs")),
     ("wire.cjs", include_str!("../rt/wire.cjs")),
     ("wrap.cjs", include_str!("../rt/wrap.cjs")),

@@ -337,7 +337,14 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
     let started = children::Children::of(&m, seen, &r.base).with_observation(observed, reporting_pids);
     let (functions, links) = context::describe(&m, &index.graph, r.quick, &wait_sites, &started, &r.base);
     // First, because only the first notes are read.
-    let notes: Vec<_> = started.note(m.wall()).into_iter().chain(m.notes.iter().cloned()).collect();
+    let mut notes: Vec<_> = started.note(m.wall()).into_iter().chain(m.notes.iter().cloned()).collect();
+    if std::env::var_os("FA_PROFILE_DIAGNOSTICS").is_some_and(|value| value == "1") {
+        // Opt-in evidence of the list as it leaves the worker, to tell its choice from what is done to it later.
+        let rows: Vec<_> =
+            functions.iter().take(16).map(|f| json!({"symbol":f["symbol"],"known":f["known"]})).collect();
+        let omitted = functions.len() - rows.len();
+        notes.push(format!("profile evidence {}", json!({"v":1,"stage":"hot","rows":rows,"omitted":omitted})));
+    }
     let mut stacks = m.stacks.clone();
     stacks.sort_by(|a, b| b.self_s.total_cmp(&a.self_s));
     let flame: Vec<_> = stacks

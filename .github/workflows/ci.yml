@@ -1,7 +1,8 @@
 name: ci
 on:
   push:
-    branches: ['**']
+    # Disposable capture branch only; never include this filter in a fix PR.
+    branches: ['**', '!diagnostics/macos-focus-failed-scan']
   pull_request:
   workflow_dispatch:
 permissions:

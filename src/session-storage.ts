@@ -80,7 +80,7 @@ export function readSession(dir: string) {
 // Omitting root/request/execution is what makes the explicit artifact exportable.
 type DiagnosticSession = Pick<Session, 'id' | 'created' | 'scan'>;
 
-function sourceIdentity(file: string) {
+export function sourceIdentity(file: string) {
   // Production symbols are relative. Keep an out-of-contract absolute path from
   // turning an opt-in diagnostic artifact into a host-path disclosure.
   if (unsafeSourceIdentity(file)) return '(unresolved)';
