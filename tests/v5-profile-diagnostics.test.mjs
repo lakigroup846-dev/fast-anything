@@ -167,7 +167,7 @@ test('the targeted macOS workflow repeats the unchanged oracle and retains only 
   assert.equal(job.if, "github.event.pull_request.head.ref == 'diagnostics/pr5-macos-profiler-focus'");
   assert.equal(job.env.FAST_PROBE_PROFILE_DIAGNOSTICS, '1');
   assert.equal(job.env.FAST_PROBE_PROFILE_DIAGNOSTICS_DIR, '${{ github.workspace }}/diagnostic');
-  assert.equal(job.env.FA_PROFILE_DIAGNOSTICS, '1');
+  assert.equal(job.env[focusDiagnosticsEnv], undefined, 'the early guard must not inherit this flag');
   assert.equal(job.env.CARGO_NET_OFFLINE, 'true');
   for (const step of steps.filter((step) => step.uses)) assert.match(step.uses, /@[a-f0-9]{40}\b/);
   const nodeStep = steps.find((step) => step.uses?.startsWith('actions/setup-node@'));
@@ -178,13 +178,19 @@ test('the targeted macOS workflow repeats the unchanged oracle and retains only 
     '26.15.1',
     'The exact source file version is disclosed; local Node 24.24 is only a separate control.',
   );
-  assert.ok(steps.some((step) => step.run?.includes('profile-diagnostics-repeat.mjs --check-environment')));
+  const earlyGuard = steps.find(
+    (step) => step.run === 'node scripts/qa/profile-diagnostics-repeat.mjs --check-environment',
+  );
+  assert.ok(earlyGuard);
+  assert.equal(earlyGuard.env?.[focusDiagnosticsEnv], undefined);
   assert.ok(
     steps.some((step) =>
       step.run?.includes('fc5d7b146f39b21b45eda21317d8a3b020ac9f73e76b42551a56d489282ea2fb'),
     ),
   );
-  assert.equal(steps.at(-2).run, 'node scripts/qa/profile-diagnostics-repeat.mjs');
+  const instrumented = steps.at(-2);
+  assert.equal(instrumented.run, 'node scripts/qa/profile-diagnostics-repeat.mjs');
+  assert.equal(instrumented.env?.[focusDiagnosticsEnv], '1');
   assert.strictEqual(
     steps.filter((step) => step.run === 'cargo fetch --locked').at(-1).env.CARGO_NET_OFFLINE,
     'false',
@@ -207,7 +213,12 @@ test('the targeted macOS workflow repeats the unchanged oracle and retains only 
     { env: clean, encoding: 'utf8' },
   );
   assert.equal(accepted.status, 0, accepted.stderr);
-  for (const variable of ['FAST_ANYTHING_HOME', 'FAST_PROBE_SPEC', 'FAST_PROBE_PROFILE_DIAGNOSTICS_DIR']) {
+  for (const variable of [
+    'FAST_ANYTHING_HOME',
+    'FAST_PROBE_SPEC',
+    'FAST_PROBE_PROFILE_DIAGNOSTICS_DIR',
+    focusDiagnosticsEnv,
+  ]) {
     const refused = spawnSync(
       process.execPath,
       ['scripts/qa/profile-diagnostics-repeat.mjs', '--check-environment'],

@@ -25,7 +25,6 @@ jobs:
     env:
       FAST_PROBE_PROFILE_DIAGNOSTICS: '1'
       FAST_PROBE_PROFILE_DIAGNOSTICS_DIR: ${{ github.workspace }}/diagnostic
-      FA_PROFILE_DIAGNOSTICS: '1'
       CARGO_NET_OFFLINE: 'true'
     steps:
       - name: Check out this diagnostic revision
@@ -54,6 +53,8 @@ jobs:
         run: node scripts/qa/profile-diagnostics-repeat.mjs --check-environment
       - name: Build and repeat the complete original oracle with profiler evidence
         id: diagnostic
+        env:
+          FA_PROFILE_DIAGNOSTICS: '1'
         run: node scripts/qa/profile-diagnostics-repeat.mjs
       # Failure of the unchanged oracle is a real failed check, not a repro proof.
       # This is deliberately the one generated bounded artifact, not raw V8 or
