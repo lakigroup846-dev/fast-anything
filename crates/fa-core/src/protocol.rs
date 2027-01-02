@@ -245,6 +245,10 @@ pub struct ProbeReport {
     pub cpu_s: Option<f64>,
     pub peak_rss_bytes: Option<u64>,
     pub interval_s: f64,
+    /// Profile: how many samples the times come from, without those of the probe reading the profile.
+    /// `None` when the probe does not count them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub samples: Option<u64>,
     pub functions: Vec<ProbeFunction>,
     /// Indices into `functions`.
     pub edges: Vec<Edge>,
@@ -278,6 +282,7 @@ impl Default for ProbeReport {
             cpu_s: None,
             peak_rss_bytes: None,
             interval_s: 0.0,
+            samples: None,
             functions: Vec::new(),
             edges: Vec::new(),
             stacks: Vec::new(),

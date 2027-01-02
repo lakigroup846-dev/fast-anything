@@ -174,11 +174,13 @@ function start() {
     const deltas = profile.timeDeltas || [];
     const defaultUs = Math.max(50, Math.round((spec.interval_s || 0.002) * 1e6));
     const weights = new Array(samples.length).fill(0);
+    let counted = 0;
     const spacing = [];
     for (let i = 0; i < samples.length; i++) {
       const dt = i + 1 < deltas.length ? deltas[i + 1] : defaultUs;
       if (dt > 0 && i + 1 < deltas.length) spacing.push(dt);
       if (probeOwn.has(samples[i])) continue;
+      counted++;
       weights[i] = dt > 0 ? dt : 0;
       selfUs.set(samples[i], (selfUs.get(samples[i]) || 0) + weights[i]);
     }
@@ -470,6 +472,7 @@ function start() {
       if (f.lines) f.lines = [...f.lines].sort((a, b) => b[1] - a[1]).slice(0, 40);
     }
     into.functions = funcs;
+    into.samples = counted;
     into.edges = [...edgeTotals.entries()].map(([k, total]) => ({ caller: Math.floor(k / 1e7), callee: k % 1e7, total_s: total, calls: null }));
     const maxStacks = Math.max(1, spec.max_stacks | 0 || 2000);
     into.stacks = [...stackTotals.entries()]

@@ -10,6 +10,9 @@ use fa_core::protocol::{ProbeMode, ProbeReport, ProbeSpec};
 use fa_core::{Language, Progress, Project, Workload};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
+use std::time::Instant;
+
+mod short;
 
 /// The pseudo function the probes use to account for their own work.
 const PROBE_FILE: &str = "<fast-anything>";
@@ -80,10 +83,11 @@ pub struct ProfileMeta {
 }
 
 /// Measures `workload` in `tree`: warm-up runs, `clean_runs` runs without the probe, one run under
-/// the probe, and (with `census`) one run that counts calls of the busiest project functions.
+/// the probe, and (with `census`) one run that counts calls of the busiest project functions. A
+/// program that ends after a few samples runs under the probe a few times more.
 ///
-/// The run folders are `project.layout.run_dir(id)` with `clean-1`.., `profile` and `census`
-/// inside. A run that is not ok is Fault `workload-failed`. When no probe reported (the workload
+/// The run folders are `project.layout.run_dir(id)` with `clean-1`.., `profile`, `profile-2`.. and
+/// `census` inside. A run that is not ok is Fault `workload-failed`. When no probe reported (the workload
 /// is not in a supported language), the profile is still returned, with a note saying so.
 pub fn measure(
     project: &Project,
@@ -162,11 +166,35 @@ pub fn measure_with_observation<'g>(
     };
     let out = dir.join("profile");
     let mut spec = RunSpec::new(tree, workload, opts.hygiene, &out);
-    spec.probe = Some(probe);
+    spec.probe = Some(probe.clone());
     spec.monitor_children = opts.monitor_children;
-    let profiled = run::run(project, &spec, progress)?;
+    let began = Instant::now();
+    let mut profiled = run::run(project, &spec, progress)?;
     if !profiled.ok {
         return Err(run::workload_failed(&profiled, workload).into());
+    }
+    let processes = profiled.reports.len();
+    // A different result can mean a different code path: such a run is neither repeated nor mixed in.
+    let same = |run: &run::Run| anyhow::Ok(clean.is_none() || run.compared_stdout(workload)? == clean);
+    let same_profile = same(&profiled)?;
+    let mut averaged = None;
+    if same_profile {
+        let mut all = (
+            profiled.sample.clone(),
+            std::mem::take(&mut profiled.reports),
+            std::mem::take(&mut profiled.problems),
+        );
+        let mut n = 1;
+        averaged = short::fill(&mut all, began, |samples| {
+            n += 1;
+            progress.detail(&format!("run under the probe again, {samples} samples so far"));
+            let out = dir.join(format!("profile-{n}"));
+            let mut spec = RunSpec::new(tree, workload, opts.hygiene, &out);
+            spec.probe = Some(probe.clone());
+            let next = run::run(project, &spec, progress)?;
+            Ok((next.ok && same(&next)?).then_some((next.sample, next.reports, next.problems)))
+        })?;
+        (profiled.sample, profiled.reports, profiled.problems) = all;
     }
     let meta = ProfileMeta {
         id,
@@ -179,7 +207,7 @@ pub fn measure_with_observation<'g>(
     };
     let mut problems = profiled.problems.clone();
     if clean.is_some() {
-        stdout_checks.insert("profile".to_owned(), profiled.compared_stdout(workload)? == clean);
+        stdout_checks.insert("profile".to_owned(), same_profile);
     }
     let graph = index(&profiled);
     let mut profile = assemble(&profiled.reports, &[], graph, meta.clone());
@@ -222,7 +250,9 @@ pub fn measure_with_observation<'g>(
         }
     }
     profile.stdout_checks = stdout_checks;
-    for problem in problems {
+    // However often it ran, this is the profile of one run.
+    profile.processes = u32::try_from(processes).unwrap_or(u32::MAX);
+    for problem in problems.into_iter().chain(averaged) {
         if !profile.notes.contains(&problem) {
             profile.notes.push(problem);
         }
