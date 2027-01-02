@@ -746,6 +746,8 @@ console.log(n);
   const text = readFileSync(join(dir, 'scan-' + session + '.json'), 'utf8');
   assert.doesNotMatch(text, /PRIVATE|Users|secret/);
   const { raw, converted } = JSON.parse(text).profiles[0];
+  // A sample can also land in the code of the module, which V8 and the probe name like this.
+  const moduleCode = ['', '(module)'];
   for (const rows of [
     raw.rows.filter((r) => r.script === 'lib.mjs'),
     converted.rows.filter((r) => r.file === 'lib.mjs'),
@@ -753,7 +755,7 @@ console.log(n);
     assert.deepEqual(
       rows
         .map((r) => r.name)
-        .filter(Boolean)
+        .filter((name) => !moduleCode.includes(name))
         .sort(),
       ['(redacted)', 'unique'],
     );
