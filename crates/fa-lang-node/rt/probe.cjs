@@ -470,6 +470,7 @@ function start() {
       if (f.lines) f.lines = [...f.lines].sort((a, b) => b[1] - a[1]).slice(0, 40);
     }
     into.functions = funcs;
+    diagnoseRawProfile(profile, into, funcOfNode, functionFor, funcs);
     into.edges = [...edgeTotals.entries()].map(([k, total]) => ({ caller: Math.floor(k / 1e7), callee: k % 1e7, total_s: total, calls: null }));
     const maxStacks = Math.max(1, spec.max_stacks | 0 || 2000);
     into.stacks = [...stackTotals.entries()]
@@ -479,6 +480,49 @@ function start() {
   }
 
   // ---------------------------------------------------------------- profile: outside calls
+
+  /** Notes-only V8 evidence: raw readiness is not a later known/sampled verdict. */
+  function diagnoseRawProfile(profile, into, funcOfNode, functionFor, funcs) {
+    const enabled = process.env.FAST_PROBE_PROFILE_DIAGNOSTICS === '1' && spec.interval_s > 0;
+    if (!enabled) return;
+    const nodes = profile && Array.isArray(profile.nodes) ? profile.nodes : [];
+    const samples = Array.isArray(profile?.samples) ? profile.samples : [];
+    const count = profile?.samples ? profile.samples.length : 'unavailable';
+    const stage = !profile ? 'raw-unavailable' : count === 0 ? 'raw-empty' : 'raw-populated';
+    into.notes.push(
+      `profile diagnostic stage=${stage}; kind=profile; interval_ms=${Math.round((spec.interval_s > 0 ? spec.interval_s : 0.002) * 1000)}; samples=${count}; nodes=${profile && Array.isArray(profile.nodes) ? nodes.length : 'unavailable'}; known=not-yet-determined`,
+    );
+    const limit = 8;
+    const safe = (value) =>
+      String(value)
+        .replace(/[\x00-\x20"\\]/g, '_')
+        .slice(0, 160);
+    const identities = new Map();
+    const originalLength = funcs.length;
+    try {
+      for (const node of nodes) {
+        if (!node?.callFrame) continue;
+        let at = funcOfNode.get(node.id);
+        // New names from unmeasured frames must not become measured candidates.
+        if (at === undefined) at = functionFor(node);
+        const f = funcs[at];
+        if (!f?.project) continue;
+        const identity = `${safe(f.file)}:${f.line}:${safe(f.name)}`;
+        const old = identities.get(identity) || { samples: 0 };
+        if (samples.includes(node.id)) old.samples++;
+        identities.set(identity, old);
+      }
+    } finally {
+      funcs.length = originalLength;
+    }
+    const rows = [...identities.entries()].sort(([a], [b]) => a.localeCompare(b));
+    for (const [identity, row] of rows.slice(0, limit))
+      into.notes.push(
+        `profile diagnostic stage=raw-identity; identity="${identity}"; samples=${row.samples}; known=not-yet-determined`,
+      );
+    if (rows.length > limit)
+      into.notes.push(`profile diagnostic raw identities omitted=${rows.length - limit}`);
+  }
 
   const perKey = new Map(); // "kind key" -> everything counted for that question
   const EXACT_CALLS = 20; // the first calls of a kind and key always get their calling site looked up
@@ -851,7 +895,10 @@ function start() {
         const profile = stopProfiler();
         report.wall_s = Number(hr() - startedAt) / 1e9;
         if (profile) convertProfile(profile, report);
-        else note("the CPU profile could not be read");
+        else {
+          note("the CPU profile could not be read");
+          diagnoseRawProfile(null, report);
+        }
         if (spec.io) report.io = ioReport();
         const all = [...importsApi.cjs, ...esmImports()].filter((i) => i.total_s >= 0.00002).sort((a, b) => b.total_s - a.total_s).slice(0, 500);
         report.imports = all;
