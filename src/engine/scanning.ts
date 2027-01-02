@@ -2,7 +2,7 @@ import type { Options, ReviewPlan, Scan, Session, View } from '../model.js';
 import { bin, errorText, worker } from '../system.js';
 import { caps } from '../limits.js';
 import { coverage, integrate, language, protectedSource } from '../languages.js';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { diagnoseExcludedProgram, ignoredFile } from '../ignored.js';
 import { join } from 'node:path';
 import { objective } from '../optimizer.js';
@@ -27,6 +27,20 @@ export async function scan(engine: Host, o: Options, reviewPlan?: ReviewPlan) {
     await saveLibraries(v, taken, s.scan, engine.progress, engine.signal);
     await analyzeProfile(engine, s, taken.base);
     engine.signal?.throwIfAborted();
+    // An explicitly instrumented repetition (e.g. the unchanged macOS verdict
+    // test) can keep a non-resumable projection of the ordinary bounded session.
+    // Only structured profiler evidence is exported: no root, argv, command,
+    // request, execution environment or raw V8 profile. The normal session
+    // below and all in-memory measurements retain their original contents.
+    if (
+      process.env.FAST_PROBE_PROFILE_DIAGNOSTICS === '1' &&
+      process.env.FAST_PROBE_PROFILE_DIAGNOSTICS_DIR
+    ) {
+      const dir = process.env.FAST_PROBE_PROFILE_DIAGNOSTICS_DIR;
+      mkdirSync(dir, { recursive: true });
+      const { saveProfileDiagnosticSession } = await import('../session-storage.js');
+      saveProfileDiagnosticSession(dir, s);
+    }
     v.save(s);
     return s;
   } catch (error) {

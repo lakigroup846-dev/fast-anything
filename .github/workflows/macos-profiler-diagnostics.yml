@@ -1,0 +1,67 @@
+name: PR5 macOS profiler diagnostics
+run-name: Profiler evidence · ${{ github.head_ref || github.ref_name }}
+
+on:
+  pull_request:
+    branches: [main, chore/upgrade-fast-anything-4-5]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+# One diagnostic repetition only; no full CI matrix or rerun of an old PR SHA.
+concurrency:
+  group: profiler-diagnostics-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  instrumented-original-verdict:
+    if: github.event.pull_request.head.ref == 'diagnostics/pr5-macos-profiler-focus'
+    name: macOS Intel · instrumented original oracle
+    runs-on: macos-26-intel
+    # Includes dependency downloads and a fresh release build. No old CI timeout
+    # or unrelated runner-disconnected job is changed by this diagnostic job.
+    timeout-minutes: 20
+    env:
+      FAST_PROBE_PROFILE_DIAGNOSTICS: '1'
+      FAST_PROBE_PROFILE_DIAGNOSTICS_DIR: ${{ github.workspace }}/diagnostic
+      CARGO_NET_OFFLINE: 'true'
+    steps:
+      - name: Check out this diagnostic revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Match the original CI verify matrix, not its separate oldest-node job.
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - name: Verify the original verdict is byte-identical
+        run: |
+          printf '%s  %s\n' \
+            fc5d7b146f39b21b45eda21317d8a3b020ac9f73e76b42551a56d489282ea2fb \
+            tests/v5-verdicts.test.mjs | shasum -a 256 -c -
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch the locked public build dependencies
+        env:
+          CARGO_NET_OFFLINE: 'false'
+        run: cargo fetch --locked
+      - name: Reject inherited private state and profiler injection
+        run: node scripts/qa/profile-diagnostics-repeat.mjs --check-environment
+      - name: Build and repeat the complete original oracle with profiler evidence
+        id: diagnostic
+        run: node scripts/qa/profile-diagnostics-repeat.mjs
+      # Failure of the unchanged oracle is a real failed check, not a repro proof.
+      # This is deliberately the one generated bounded artifact, not raw V8 or
+      # environment data. Its presence says only that a scan produced a session.
+      - name: Retain only the generated diagnostic session
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: profiler-diagnostic-session-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostic/session.json
+          if-no-files-found: error
+          retention-days: 7

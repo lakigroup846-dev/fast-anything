@@ -12,6 +12,7 @@ import { costly, whole } from './hot-lines.js';
 import { subject, symbolId } from './meta.js';
 export { reach } from './hot-lines.js';
 import { applicationSource, protectedSource } from './languages.js';
+import { MAX_DIAGNOSTIC_IDENTITIES, profileDiagnosticKind } from './session-storage.js';
 
 const waits = new Set(['n-plus-one', 'sequential-waits', 'repeated-io']);
 const pct = (n: number) => (n * 100).toFixed(1) + '%';
@@ -941,6 +942,51 @@ export function opportunity(scan: Scan, h: Hot): Opportunity {
  * What to say when no measured function can be edited here. "Use a longer command" is wrong advice when
  * the time is known and lies in a library or in files a build writes.
  */
+// Preserve existing advice. Only exceptional notes and a failed focus select
+// append exact data from this scan; no function is invented or selected here.
+function withProfileDiagnostics(scan: Scan, message: string): string {
+  if (process.env.FA_PROFILE_DIAGNOSTICS !== '1') return message;
+  const notes = scan.notes ?? [];
+  const raw = notes.filter((note) => profileDiagnosticKind(note) === 'summary');
+  const identityNotes = notes.filter((note) => profileDiagnosticKind(note) === 'identity');
+  const omittedRaw = Number(
+    /\d+/.exec(notes.find((note) => profileDiagnosticKind(note) === 'omitted') ?? '') || 0,
+  );
+  const hot = scan.hot;
+  const unresolved = hot.filter((h) => !h.known).length;
+  const evidence = [
+    ...notes
+      .filter((note) => ['read-failed', 'report-read-failed'].includes(profileDiagnosticKind(note) ?? ''))
+      .map((note) => (note === 'profile-report-read-failed' ? note : 'profile read failed')),
+    ...raw,
+    ...identityNotes.slice(0, MAX_DIAGNOSTIC_IDENTITIES),
+    ...(identityNotes.length > MAX_DIAGNOSTIC_IDENTITIES
+      ? [`raw notes omitted=${identityNotes.length - MAX_DIAGNOSTIC_IDENTITIES}`]
+      : []),
+    ...(omittedRaw ? [`raw identities omitted=${omittedRaw}`] : []),
+    ...(raw.length || scan.hot.length === 0 ? ['profile collection summary follows'] : []),
+  ];
+  if (scan.hot.length === 0) evidence.push(`hot absent; hot_rows=0; known=false=0`);
+  else if (hot.length) {
+    evidence.push(
+      `hot_rows=${scan.hot.length}; known=false=${unresolved}; known=true=${hot.length - unresolved}`,
+    );
+    for (const h of hot.slice(0, MAX_DIAGNOSTIC_IDENTITIES)) {
+      const identity = symbolId(h.symbol)
+        .replaceAll(/[\x00-\x20"\\]/g, '_')
+        .slice(0, 200);
+      const sampled = h.sampled === true ? 'true' : h.sampled === false ? 'false' : 'unknown';
+      const calls = typeof h.calls === 'number' && Number.isFinite(h.calls) ? h.calls : 'unavailable';
+      evidence.push(
+        `stage=hot; identity="${identity}"; known=${h.known === true}; sampled=${sampled}; calls=${calls}`,
+      );
+    }
+    if (hot.length > MAX_DIAGNOSTIC_IDENTITIES)
+      evidence.push(`hot identities omitted=${hot.length - MAX_DIAGNOSTIC_IDENTITIES}`);
+  }
+  return evidence.length ? message + '\n\nProfiler diagnostics:\n' + evidence.join('\n') : message;
+}
+
 export function nothingToEdit(scan: Scan) {
   if (scan.level === 'workload' && !scan.hot.length && scan.files === 0)
     return 'Only the whole command was measured. No editable source files were found. Scan from the project that contains the source.';
@@ -1007,7 +1053,9 @@ export function focusProblem(scan: Scan, focus: string | undefined, found: numbe
     );
   if (found === 1)
     return '--focus ' + focus + ' is a measured function that cannot be edited here.' + measured;
-  return 'No measured function matches --focus ' + focus + '. Write it as path::function.' + measured;
+  const message =
+    'No measured function matches --focus ' + focus + '. Write it as path::function.' + measured;
+  return withProfileDiagnostics(scan, message);
 }
 export function focusContext(scan: Scan, focus?: string): FocusContext {
   const ranked = priorities(scan);

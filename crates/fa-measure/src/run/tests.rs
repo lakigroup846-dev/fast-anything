@@ -665,8 +665,32 @@ fn a_report_that_cannot_be_read_is_a_problem_and_not_an_error() {
     spec.probe = Some(ProbeSpec::default());
     let run = run(&project, &spec, &NoProgress).unwrap();
     assert!(run.ok && run.reports.is_empty());
+    // The invoking test process selects ordinary or explicitly diagnostic runs;
+    // no process-wide environment is mutated in a possibly parallel test.
+    let opted_in = std::env::var_os("FAST_PROBE_PROFILE_DIAGNOSTICS").is_some_and(|v| v == "1");
+    assert_eq!(run.report_read_failed, opted_in, "the actual reader and probe gate disagree");
     assert_eq!(run.problems.len(), 1);
     assert!(run.problems[0].contains("probe-") && run.problems[0].contains("could not be read"), "{:?}", run.problems);
+}
+
+#[test]
+fn report_read_failure_is_a_typed_opt_in_observation_without_replacing_problems() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let read = |diagnostics: bool| {
+        std::fs::write(sandbox.path().join("probe-7.json"), "PRIVATE invalid report").unwrap();
+        let mut problems = Vec::new();
+        let (reports, cases, failed) = read_probe_files(sandbox.path(), &mut problems, diagnostics).unwrap();
+        assert!(reports.is_empty() && cases.is_empty());
+        assert_eq!(failed, diagnostics);
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].contains("probe-7.json") && problems[0].contains("could not be read"));
+        problems
+    };
+    assert_eq!(read(false), read(true), "the existing prose problem must be identical");
+    std::fs::write(sandbox.path().join("probe-7.json"), r#"{"pid":7,"interval_s":0}"#).unwrap();
+    let (reports, _, failed) = read_probe_files(sandbox.path(), &mut Vec::new(), true).unwrap();
+    assert_eq!(reports.len(), 1);
+    assert!(!failed, "a valid empty profile was read: it is not a report failure");
 }
 
 // ------------------------------------------------------------------ servers
@@ -1475,6 +1499,31 @@ fn files_a_later_run_can_read_back_and_work_left_running_are_reported() {
     let kept: Vec<&str> = quiet.kept.iter().map(String::as_str).collect();
     assert_eq!(kept, [".cache/answers", "the temporary folder, myapp"]);
     assert!(go(&["leave"], "k2").outlived.is_none());
+}
+
+#[test]
+fn profile_report_diagnostics_do_not_enable_census_zero_interval_or_an_unrequested_profile() {
+    for (mode, interval_s, flag, expected) in [
+        (ProbeMode::Profile, 0.002, Some(""), false),
+        (ProbeMode::Profile, 0.002, Some("1"), true),
+        (ProbeMode::Census, 0.002, Some("1"), false),
+        (ProbeMode::Capture, 0.002, Some("1"), false),
+        (ProbeMode::Profile, 0.0, Some("1"), false),
+        (ProbeMode::Profile, 0.002, Some("0"), false),
+    ] {
+        let probe = ProbeSpec { mode, interval_s, ..ProbeSpec::default() };
+        let env: Vec<(String, String)> =
+            flag.map(|value| ("FAST_PROBE_PROFILE_DIAGNOSTICS".to_string(), value.to_string())).into_iter().collect();
+        assert_eq!(profile_diagnostics_enabled(&probe, &env), expected);
+    }
+    let probe = ProbeSpec::default();
+    let inherited = std::env::var_os("FAST_PROBE_PROFILE_DIAGNOSTICS").is_some_and(|value| value == "1");
+    assert_eq!(profile_diagnostics_enabled(&probe, &[]), inherited);
+    let overridden = vec![
+        ("FAST_PROBE_PROFILE_DIAGNOSTICS".to_string(), "1".to_string()),
+        ("FAST_PROBE_PROFILE_DIAGNOSTICS".to_string(), "0".to_string()),
+    ];
+    assert!(!profile_diagnostics_enabled(&probe, &overridden), "the last explicit override wins");
 }
 
 #[test]

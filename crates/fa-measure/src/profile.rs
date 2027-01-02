@@ -227,6 +227,9 @@ pub fn measure_with_observation<'g>(
             profile.notes.push(problem);
         }
     }
+    if profiled.report_read_failed && std::env::var_os("FA_PROFILE_DIAGNOSTICS").is_some_and(|value| value == "1") {
+        profile.notes.push("profile-report-read-failed".to_owned());
+    }
     progress.done(&format!("{} processes reported", profile.processes));
     Ok(profile)
 }
