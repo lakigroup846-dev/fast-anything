@@ -8,6 +8,9 @@
 //
 // A step is named only for a whole record. Anything missing, cut short or contradictory gives no step and
 // says what is missing: what was not counted is not zero. This says where, never why.
+//
+// A short program is profiled more than once in one process: one process can leave one profile for each
+// run it made, and the worker merges them all. The number of profiles must be that of the merge.
 export const target = { file: 'lib.mjs', name: 'unique' };
 
 const unknown = (reason) => ({ stage: null, reason });
@@ -84,10 +87,12 @@ export function locate(failure, scan) {
   if (scan.malformed || scan.profiles_omitted)
     return unknown('evidence of a process is unreadable or cut short');
   if (!scan.profiles?.length) return unknown('no process left evidence of its profile');
-  if (scan.profiles.length !== scan.reports)
+  // Repeat profiling happens in one process; several processes still leave one profile each.
+  if (scan.reports !== 1 && scan.profiles.length !== scan.reports)
     return unknown('not every process that reported left evidence');
-
   if (!scan.merged) return unknown('the worker left no evidence of its merge');
+  if (scan.reports === 1 && scan.merged.reports !== scan.profiles.length)
+    return unknown('the worker merged another number of reports');
   if (!scan.worker_hot) return unknown('the worker left no evidence of its list');
   const gap = absent(failure, scan);
   if (gap) return unknown('the evidence has no ' + gap);
@@ -137,7 +142,8 @@ export function locate(failure, scan) {
   }
 
   const { merged } = scan;
-  if (merged.reports !== scan.reports) return unknown('the worker merged another number of reports');
+  if (scan.reports !== 1 && merged.reports !== scan.reports)
+    return unknown('the worker merged another number of reports');
   const rows = merged.rows.filter((row) => is(row.reported));
   if (!rows.length) {
     if (merged.omitted !== 0) return unknown('the list of merged functions is cut short');

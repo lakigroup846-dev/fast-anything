@@ -1,11 +1,12 @@
 name: macOS failed scan capture
 run-name: Failed scan capture · ${{ github.sha }}
 
-# Disposable experiment: one job, on a push to this one branch. It repeats the complete, unchanged verdict
-# test at most 30 times and ends at the first scan that loses lib.mjs::unique. A loss fails the job.
+# Disposable experiment: one job, on a push to diagnostics/macos-short-profile-check. It repeats the
+# complete, unchanged verdict test at most 30 times and ends at the first scan that loses
+# lib.mjs::unique. A loss fails the job.
 on:
   push:
-    branches: [diagnostics/macos-focus-failed-scan]
+    branches: [diagnostics/macos-short-profile-check]
 
 permissions:
   contents: read

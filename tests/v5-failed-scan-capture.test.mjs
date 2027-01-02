@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -114,6 +115,91 @@ const lose = (how) => `
     }
   };`;
 
+/** A program that ends after a few samples: the answer of V8's sampler is written here, one per run. */
+function tiny(t, samples) {
+  const box = mkdtempSync(join(tmpdir(), 'fa-failed-scan-short-'));
+  const old = settings.map((name) => [name, process.env[name]]);
+  t.after(() => {
+    for (const [name, value] of old) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(box, { recursive: true, force: true });
+  });
+  for (const name of settings) delete process.env[name];
+  const root = join(box, 'project');
+  const dir = join(box, 'capture');
+  const taken = join(box, 'taken');
+  for (const path of [root, taken]) mkdirSync(path);
+  writeFileSync(
+    join(root, 'lib.mjs'),
+    'export function unique(list) {\n  const out = [];\n  for (const x of list) if (!out.includes(x)) out.push(x);\n  return out;\n}\n',
+  );
+  writeFileSync(
+    join(root, 'app.mjs'),
+    "import { unique } from './lib.mjs';\nlet n = 0;\nfor (let i = 0; i < 61; i++) n += unique([1, 2, 1]).length;\nconsole.log(n);\n",
+  );
+  writeFileSync(join(box, 'sampler.cjs'), sampler(taken, samples));
+  process.env.FAST_ANYTHING_HOME = join(box, 'home');
+  process.env.NODE_OPTIONS = '--require=' + JSON.stringify(join(box, 'sampler.cjs').replaceAll('\\', '/'));
+  process.env.FAST_PROBE_PROFILE_DIAGNOSTICS = '1';
+  process.env.FAST_PROBE_PROFILE_DIAGNOSTICS_DIR = dir;
+  process.env.FA_PROFILE_DIAGNOSTICS = '1';
+  delete process.env.NODE_TEST_CONTEXT;
+  const engine = new Engine(root);
+  return {
+    dir,
+    taken,
+    engine,
+    async scan() {
+      const { session } = await engine.execute('scan', { argv: ['node', 'app.mjs'] });
+      const error = await engine.execute('prepare', { session, mode: 'native', focus }).then(
+        () => null,
+        (error) => error,
+      );
+      return { session, error };
+    },
+  };
+}
+
+// The sampler of tests/v5-short-profile.test.mjs: every sample stands for 2 ms, one list for each run.
+const sampler = (taken, samples) => `
+  const { readdirSync, writeFileSync } = require('node:fs');
+  const { dirname, join } = require('node:path');
+  const { pathToFileURL } = require('node:url');
+  const run = readdirSync(${JSON.stringify(taken)}).length;
+  const profile = () => {
+    const all = ${JSON.stringify(samples)};
+    const ids = { root: 1, other: 2, app: 3, unique: 4 };
+    const seen = all[Math.min(run, all.length - 1)].map((where) => ids[where]);
+    const at = (file) => pathToFileURL(join(dirname(process.argv[1]), file)).href;
+    const node = (id, functionName, url, columnNumber, children) => ({
+      id, callFrame: { functionName, url, lineNumber: 0, columnNumber }, children,
+    });
+    const found = seen.includes(4);
+    return {
+      nodes: [
+        node(1, '(root)', '', -1, [2, 3]),
+        node(2, '(program)', '', -1, []),
+        node(3, '', at('app.mjs'), 0, found ? [4] : []),
+        ...(found ? [node(4, 'unique', at('lib.mjs'), 22, [])] : []),
+      ],
+      samples: seen,
+      timeDeltas: seen.map(() => 2000),
+    };
+  };
+  require('node:inspector').Session = class {
+    connect() {}
+    disconnect() {}
+    post(method, params, callback) {
+      const done = typeof params === 'function' ? params : callback;
+      if (method !== 'Profiler.stop') return done?.(null, {});
+      const result = { profile: profile() };
+      writeFileSync(join(${JSON.stringify(taken)}, String(run)), '');
+      done(null, result);
+    }
+  };`;
+
 const files = (dir, mention = '') =>
   Object.fromEntries(
     readdirSync(dir)
@@ -207,6 +293,71 @@ test('without the opt-in a lost function leaves no record and the ordinary messa
     engine.vault.load(session).scan.notes.filter((note) => /^profile (?:evidence|diagnostic)/.test(note)),
     [],
   );
+});
+
+test('a short program profiled again keeps every profile, and a loss in all of them is collection', async (t) => {
+  const { dir, taken, engine, scan } = tiny(
+    t,
+    Array.from({ length: 5 }, () => ['other', 'other', 'app']),
+  );
+  const { session, error } = await scan();
+  assert.match(error?.message ?? '', /^No measured function matches --focus lib\.mjs::unique\./);
+  assert.equal(readdirSync(taken).length, 5, 'it ran under the probe five times');
+  const record = json(join(dir, 'scan-' + session + '.json'));
+  const failure = json(join(dir, 'focus-failure-' + session + '.json'));
+  assert.deepEqual(
+    [record.level, record.reports, record.malformed, record.profiles_omitted],
+    ['replay', 1, 0, 0],
+  );
+  assert.equal(record.profiles.length, 5, 'every profiling run left a profile');
+  assert.equal(record.merged.reports, 5);
+  assert.ok(record.profiles.every((p) => p.raw.available && p.converted.completed));
+  const notes = engine.vault.load(session).scan.notes.filter((note) => note.startsWith('profile evidence '));
+  assert.equal(notes.length, 7, 'five profiles, one merge and one worker list, none cut short');
+  const stages = notes.map((note) => JSON.parse(note.slice('profile evidence '.length)).stage);
+  assert.deepEqual([stages.filter((s) => s === 'profile').length, stages.filter((s) => s === 'merged').length], [5, 1]);
+  const { locate } = await import('../scripts/qa/failed-scan-stage.mjs');
+  const found = locate(failure, record);
+  assert.deepEqual([found.stage, found.reason], ['collection', 'no stack V8 sampled has the function']);
+
+  // One profile short of what the worker merged: nothing may be named.
+  const short = structuredClone(record);
+  short.profiles.pop();
+  const mismatch = locate({ ...failure, scan: structuredClone(short) }, short);
+  assert.equal(mismatch.stage, null);
+  assert.match(mismatch.reason, /another number|not every process/);
+});
+
+test('a function found by the second short profile leaves a healthy scan with two profiles', async (t) => {
+  const { dir, taken, scan } = tiny(t, [
+    ['other', 'other', 'app'],
+    [...Array(10).fill('other'), ...Array(10).fill('unique')],
+  ]);
+  const { session, error } = await scan();
+  assert.equal(error, null, error?.message);
+  assert.equal(readdirSync(taken).length, 2);
+  const record = json(join(dir, 'scan-' + session + '.json'));
+  assert.deepEqual(
+    [record.level, record.reports, record.malformed, record.profiles.length, record.merged.reports],
+    ['replay', 1, 0, 2, 2],
+  );
+  const saw = (i) =>
+    record.profiles[i].raw.rows.some((r) => r.script === 'lib.mjs' && r.name === 'unique' && r.stack > 0);
+  assert.deepEqual([saw(0), saw(1)], [false, true]);
+  assert.ok(record.hot.some((r) => r.file === 'lib.mjs' && r.name === 'unique'));
+  assert.equal(existsSync(join(dir, 'focus-failure-' + session + '.json')), false);
+});
+
+test('when one of several runs saw the function, a later loss is named by the later step', async () => {
+  const first = notesOf('collection');
+  const later = notesOf('merge');
+  const found = await locateNotes({
+    first: first.profile,
+    later: later.profile,
+    merged: { ...later.merged, reports: 2 },
+    hot: later.hot,
+  });
+  assert.deepEqual([found.stage, found.reason], ['merge', 'the merged profile has no row for the function']);
 });
 
 test('the raw evidence counts every node and sample by hand-counted totals', (t) => {
@@ -901,6 +1052,27 @@ test('a repetition joins the failed test to its own scan, and nothing else count
   assert.match(observe(dir, end).problems.join(), /test results cannot be read/);
 });
 
+test('a repetition reports how many scans had a function profile and how many had more than one', async (t) => {
+  const { observe } = await import('../scripts/qa/failed-scan-series.mjs');
+  const [dir, end] = repetition(t);
+  const plain = json(join(dir, 'scan-s-0.json'));
+  writeFileSync(join(dir, 'scan-s-0.json'), JSON.stringify({ ...plain, level: 'workload', profiles: [] }));
+  for (const [session, count] of [
+    ['s-1', 2],
+    ['s-2', 5],
+  ]) {
+    const one = json(join(dir, 'scan-' + session + '.json'));
+    const profiles = Array.from({ length: count }, (_, pid) => ({ ...one.profiles[0], pid }));
+    writeFileSync(
+      join(dir, 'scan-' + session + '.json'),
+      JSON.stringify({ ...one, profiles, merged: { ...one.merged, reports: count } }),
+    );
+  }
+  const result = observe(dir, end);
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual([result.profiled_scans, result.multi_profile_scans], [6, 2]);
+});
+
 test('the series ends at the first loss or a fixed limit, and no failure becomes a success', async () => {
   const { series, REPETITIONS, LAST_START_MS } = await import('../scripts/qa/failed-scan-series.mjs');
   const pass = { exit: 0, lost: [], other_failures: [], problems: [] };
@@ -1013,7 +1185,7 @@ test('the runner refuses inherited probe settings without printing them', () => 
 test('the capture workflow runs one bounded job on one branch, which the ordinary matrix leaves out', () => {
   const read = (name) =>
     parse(readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8'));
-  const branch = 'diagnostics/macos-focus-failed-scan';
+  const branch = 'diagnostics/macos-short-profile-check';
   const workflow = read('macos-failed-scan-capture.yml');
   assert.deepEqual(workflow.on, { push: { branches: [branch] } });
   assert.deepEqual(workflow.permissions, { contents: 'read' });

@@ -64,12 +64,17 @@ export function observe(dir, { status, signal, ms }) {
   const claimed = new Set(lost.map((x) => x.session));
   const unclaimed = failures.filter((f) => !claimed.has(f.session)).map((f) => f.session);
   if (unclaimed.length) problems.push('a failure record belongs to no failed test');
+  // What the saved records say: a scan has a function profile when it is a replay with at least one,
+  // and several when repeat profiling left more than one in the same process.
+  const profiled = scans.filter((s) => s.level === 'replay' && s.profiles.length > 0);
   return {
     exit: status,
     signal: signal ?? null,
     ms: Math.round(ms),
     tests: { ran: tests.length, pass: count('pass'), fail: count('fail') },
     scans: scans.length,
+    profiled_scans: profiled.length,
+    multi_profile_scans: profiled.filter((s) => s.profiles.length > 1).length,
     lost,
     other_failures: others.map(({ test, failure }) => ({ test, failure })),
     unclaimed,
