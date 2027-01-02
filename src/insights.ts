@@ -952,9 +952,12 @@ function withProfileDiagnostics(scan: Scan, message: string): string {
   const omittedRaw = Number(
     /\d+/.exec(notes.find((note) => profileDiagnosticKind(note) === 'omitted') ?? '') || 0,
   );
-  const hot = scan.hot.filter((h) => !h.known);
+  const hot = scan.hot;
+  const unresolved = hot.filter((h) => !h.known).length;
   const evidence = [
-    ...(notes.some((note) => profileDiagnosticKind(note) === 'read-failed') ? ['profile read failed'] : []),
+    ...notes
+      .filter((note) => ['read-failed', 'report-read-failed'].includes(profileDiagnosticKind(note) ?? ''))
+      .map((note) => (note === 'profile-report-read-failed' ? note : 'profile read failed')),
     ...raw,
     ...identityNotes.slice(0, MAX_DIAGNOSTIC_IDENTITIES),
     ...(identityNotes.length > MAX_DIAGNOSTIC_IDENTITIES
@@ -965,14 +968,18 @@ function withProfileDiagnostics(scan: Scan, message: string): string {
   ];
   if (scan.hot.length === 0) evidence.push(`hot absent; hot_rows=0; known=false=0`);
   else if (hot.length) {
-    evidence.push(`hot_rows=${scan.hot.length}; known=false=${hot.length}`);
+    evidence.push(
+      `hot_rows=${scan.hot.length}; known=false=${unresolved}; known=true=${hot.length - unresolved}`,
+    );
     for (const h of hot.slice(0, MAX_DIAGNOSTIC_IDENTITIES)) {
       const identity = symbolId(h.symbol)
         .replaceAll(/[\x00-\x20"\\]/g, '_')
         .slice(0, 200);
       const sampled = h.sampled === true ? 'true' : h.sampled === false ? 'false' : 'unknown';
       const calls = typeof h.calls === 'number' && Number.isFinite(h.calls) ? h.calls : 'unavailable';
-      evidence.push(`stage=hot; identity="${identity}"; known=false; sampled=${sampled}; calls=${calls}`);
+      evidence.push(
+        `stage=hot; identity="${identity}"; known=${h.known === true}; sampled=${sampled}; calls=${calls}`,
+      );
     }
     if (hot.length > MAX_DIAGNOSTIC_IDENTITIES)
       evidence.push(`hot identities omitted=${hot.length - MAX_DIAGNOSTIC_IDENTITIES}`);

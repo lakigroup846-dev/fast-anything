@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -16,6 +17,32 @@ const env = {
 };
 delete env.RUST_TOOLCHAIN;
 const mutations = [
+  {
+    id: 'all-hot-known-candidates',
+    file: 'src/insights.ts',
+    from: 'const hot = scan.hot;',
+    to: 'const hot = scan.hot.filter((h) => !h.known);',
+    rebuild: ['npm', ['run', 'build:ts']],
+    assertion:
+      'not ok 10 - opt-in all-hot identities include actual known states and exact eight-row omissions',
+  },
+  {
+    id: 'profile-report-read-failure-propagation',
+    file: 'crates/fa-measure/src/run.rs',
+    from: 'report_read_failed |= profile_diagnostics;',
+    to: 'report_read_failed |= false;',
+    rebuild: ['npm', ['run', 'build:worker']],
+    assertion:
+      'not ok 7 - real worker distinguishes a corrupted probe report from raw-unavailable and valid empty profiles',
+  },
+  {
+    id: 'profile-report-read-failure-valid-empty',
+    file: 'crates/fa-measure/src/profile.rs',
+    from: 'if profiled.report_read_failed && std::env::var_os("FA_PROFILE_DIAGNOSTICS")',
+    to: 'if std::env::var_os("FA_PROFILE_DIAGNOSTICS")',
+    rebuild: ['npm', ['run', 'build:worker']],
+    assertion: 'valid empty is not a report read failure',
+  },
   {
     id: 'focus-context-attachment',
     file: 'src/insights.ts',
@@ -55,6 +82,8 @@ const logPath = resolve(output);
 mkdirSync(dirname(logPath), { recursive: true });
 const artifacts = [];
 const results = [];
+const productionSourceHashes = mutations.map((m) => `${hash(m.file)}  ${m.file}`);
+const originalTest = hash('tests/v5-profile-diagnostics.test.mjs');
 const before = nodeHash();
 console.log(`Before mutation: ${before.stdout.trim()}`);
 for (const mutation of mutations) {
@@ -77,15 +106,21 @@ for (const mutation of mutations) {
     }
     const test = spawnSync(
       process.execPath,
-      ['--test', '--test-concurrency=1', 'tests/v5-profile-diagnostics.test.mjs'],
+      ['--test', '--test-reporter=tap', '--test-concurrency=1', 'tests/v5-profile-diagnostics.test.mjs'],
       { encoding: 'utf8', env },
     );
     const testLog = logPath.replace(/\.json$/, '') + '.' + mutation.id + '.log';
     writeFileSync(testLog, test.stdout + test.stderr);
     artifacts.push(testLog);
     assert.notEqual(test.status, 0, `${mutation.id}: mutation survived; diagnostic check has no teeth`);
-    const red = /(^|\n)\s+code: 'ERR_ASSERTION'/.test(test.stdout);
+    const red = /^not ok \d+ - /m.test(test.stdout) && /^\s+code: 'ERR_ASSERTION'/m.test(test.stdout);
     assert.ok(red, `${mutation.id}: nonzero did not reach a diagnostic assertion`);
+    if (mutation.assertion) {
+      assert.ok(
+        test.stdout.includes(mutation.assertion),
+        `${mutation.id}: must fail the new bounded diagnostic requirement`,
+      );
+    }
     run = {
       status: test.status,
       total: matches(test.stdout, 'tests'),
@@ -104,6 +139,7 @@ for (const mutation of mutations) {
       ...mutation,
       run,
       testLog: artifacts.at(-1),
+      testHash: originalTest,
       elapsedMs: Math.round(elapsedMs),
       error: error?.message,
       host: hostname(),
@@ -124,14 +160,32 @@ for (const mutation of mutations) {
 const after = nodeHash();
 assert.equal(after.stdout, before.stdout, 'The production sources changed across the mutation pair.');
 assert.equal(after.status, 0);
+assert.deepEqual(
+  mutations.map((m) => `${hash(m.file)}  ${m.file}`),
+  productionSourceHashes,
+  'every production source must be restored byte-for-byte',
+);
+// Restoring sources does not restore dist or the Rust worker: do it now so no
+// later focused oracle can mistake a mutant artifact for this branch.
+const restore = spawnSync('npm', ['run', 'build'], { env, stdio: 'inherit' });
+assert.equal(restore.error, undefined, `restoration build failed: ${restore.error?.message}`);
+assert.equal(restore.status, 0, 'restoration build exit must be zero');
+assert.equal(hash('tests/v5-profile-diagnostics.test.mjs'), originalTest);
 console.log(`Restored production: ${after.stdout.trim()}`);
 mkdirSync(dirname(logPath), { recursive: true });
-writeFileSync(logPath, JSON.stringify({ before: before.stdout, after: after.stdout, results }, null, 2));
+writeFileSync(
+  logPath,
+  JSON.stringify({ before: before.stdout, after: after.stdout, originalTest, results }, null, 2),
+);
 console.log(
-  '[HEAVY] focused mutation pair PASS; final source restoration explicitly requires a fresh build.',
+  '[HEAVY] focused mutation controls PASS; production sources and real binaries restored, focused GREEN still required.',
 );
 
+function hash(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
 function matches(text, label) {
-  const result = text.match(new RegExp(`^ℹ ${label} (\\d+)$`, 'm'));
+  const result = text.match(new RegExp(`^# ${label} (\\d+)$`, 'm'));
   return result ? Number(result[1]) : null;
 }

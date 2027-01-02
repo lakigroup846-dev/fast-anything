@@ -22,7 +22,7 @@ use crate::{bytecode, exec, outputs, testcount};
 use anyhow::Context as _;
 use fa_core::config::{Cmd, Workload, WorkloadKind};
 use fa_core::profile::{ChildProfile, RunSample};
-use fa_core::protocol::{ProbeReport, ProbeSpec};
+use fa_core::protocol::{ProbeMode, ProbeReport, ProbeSpec};
 use fa_core::{Fault, Progress, Project};
 use fa_sys::fs::Stamp;
 use fa_sys::proc::{Command, End, OutputGuard, OutputIssue, Running};
@@ -195,6 +195,9 @@ pub struct Run {
     pub state: Vec<StateDump>,
     /// Every `probe-*.json` the probes wrote, in file name order.
     pub reports: Vec<ProbeReport>,
+    /// An enabled profile probe wrote a report that could not be read or
+    /// decoded. Internal status, not a serialized event or raw error message.
+    pub report_read_failed: bool,
     pub children: Vec<ChildProfile>,
     /// Every `cases-*.jsonl` the probes wrote.
     pub case_files: Vec<PathBuf>,
@@ -430,8 +433,12 @@ fn run_with(project: &Project, spec: &RunSpec<'_>, progress: &dyn Progress, limi
             kept.insert(format!("the temporary folder, {}", stem_of(rel)));
         });
     }
-    let (reports, case_files) =
-        if probed { read_probe_files(&out_dir, &mut problems)? } else { (Vec::new(), Vec::new()) };
+    let profile_diagnostics = spec.probe.as_ref().is_some_and(|probe| profile_diagnostics_enabled(probe, &plain_env));
+    let (reports, case_files, report_read_failed) = if probed {
+        read_probe_files(&out_dir, &mut problems, profile_diagnostics)?
+    } else {
+        (Vec::new(), Vec::new(), false)
+    };
 
     Ok(Run {
         processes,
@@ -446,6 +453,7 @@ fn run_with(project: &Project, spec: &RunSpec<'_>, progress: &dyn Progress, limi
         outputs,
         state,
         reports,
+        report_read_failed,
         children,
         case_files,
         problems,
@@ -1304,7 +1312,25 @@ fn write_probe(
 
 /// Reads every `probe-*.json` (one that cannot be read becomes a problem) and lists every
 /// `cases-*.jsonl`.
-fn read_probe_files(out_dir: &Path, problems: &mut Vec<String>) -> anyhow::Result<(Vec<ProbeReport>, Vec<PathBuf>)> {
+fn profile_diagnostics_enabled(probe: &ProbeSpec, plain_env: &[(String, String)]) -> bool {
+    // plain_env contains overrides, not the inherited environment that Command also provides.
+    // Check the same effective opt-in without collecting or naming any other process variable.
+    let requested = plain_env
+        .iter()
+        .rev()
+        .find_map(|(name, value)| (name == "FAST_PROBE_PROFILE_DIAGNOSTICS").then_some(value == "1"))
+        .unwrap_or_else(|| {
+            std::env::var_os("FAST_PROBE_PROFILE_DIAGNOSTICS").as_deref() == Some(std::ffi::OsStr::new("1"))
+        });
+    requested && probe.mode == ProbeMode::Profile && probe.interval_s > 0.0
+}
+
+fn read_probe_files(
+    out_dir: &Path,
+    problems: &mut Vec<String>,
+    profile_diagnostics: bool,
+) -> anyhow::Result<(Vec<ProbeReport>, Vec<PathBuf>, bool)> {
+    let mut report_read_failed = false;
     let mut names: Vec<String> = std::fs::read_dir(out_dir)
         .with_context(|| format!("could not read {}", out_dir.display()))?
         .flatten()
@@ -1321,13 +1347,16 @@ fn read_probe_files(out_dir: &Path, problems: &mut Vec<String>) -> anyhow::Resul
                 .and_then(|bytes| serde_json::from_slice::<ProbeReport>(&bytes).map_err(|e| e.to_string()));
             match parsed {
                 Ok(report) => reports.push(report),
-                Err(why) => problems.push(format!("the probe report {name} could not be read: {why}")),
+                Err(why) => {
+                    report_read_failed |= profile_diagnostics;
+                    problems.push(format!("the probe report {name} could not be read: {why}"));
+                }
             }
         } else if name.starts_with("cases-") && name.ends_with(".jsonl") {
             cases.push(out_dir.join(name));
         }
     }
-    Ok((reports, cases))
+    Ok((reports, cases, report_read_failed))
 }
 
 // ---------------------------------------------------------------------------------- state, outputs

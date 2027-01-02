@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseDocument } from 'yaml';
 import { tmpdir } from 'node:os';
@@ -17,6 +17,7 @@ import { symbolId } from '../dist/meta.js';
 const require = createRequire(new URL('../crates/fa-lang-node/rt/probe.cjs', import.meta.url));
 const probe = require.resolve('./probe.cjs');
 const failedRead = 'the CPU profile could not be read';
+const reportReadFailed = 'profile-report-read-failed';
 const diagnostic = (report) => report.notes.filter((note) => note.startsWith('profile diagnostic '));
 
 // The focus appendix is independently opt-in. A temporary inherited runner
@@ -393,7 +394,7 @@ test('explicit instrumented repetition keeps the existing sanitized session with
 
 // The same public scan workload takes the real Node probe, Rust merge, source
 // graph, JSON serialization path, and production focus-error selection.
-function replayScan(t, { mode = 'empty', enabled = false } = {}) {
+function replayScan(t, { mode = 'empty', enabled = false, corruptReport = false } = {}) {
   const state = mkdtempSync(join(tmpdir(), 'fa-replay-diagnostics-'));
   const base = join(state, 'project');
   t.after(() => rmSync(state, { recursive: true, force: true }));
@@ -407,6 +408,35 @@ function replayScan(t, { mode = 'empty', enabled = false } = {}) {
     JSON.stringify({ name: 'diagnostic-fixture', private: true, scripts: { bench: 'node lib.cjs' } }),
   );
   writeFileSync(join(state, 'inspector.cjs'), inspector(mode, join(base, 'lib.cjs')));
+  let reportIo = '';
+  if (corruptReport) {
+    // External probe-report IO boundary only: the real Node probe serializes
+    // its report, then this controlled fixture corrupts those bytes on disk.
+    // Do not mock Rust, the worker, profile merging or focus selection.
+    reportIo = ` --require=${join(state, 'corrupt-report.cjs')}`;
+    writeFileSync(
+      join(state, 'corrupt-report.cjs'),
+      `const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const path = require('node:path');
+      // Existing NODE_OPTIONS precede the real probe's --require. Intercept
+      // only the real atomic rename, after its JSON bytes have been serialized.
+      const renameSync = fs.renameSync.bind(fs);
+      let corrupted = false;
+      fs.renameSync = (from, to) => {
+        renameSync(from, to);
+        if (corrupted || path.basename(to) !== 'probe-' + process.pid + '.json') return;
+        if (path.resolve(process.argv[1] || '') !== process.env.FA_DIAGNOSTIC_CORRUPT_TARGET) return;
+        if (!process.env.FAST_PROBE_SPEC) return;
+        const spec = JSON.parse(fs.readFileSync(process.env.FAST_PROBE_SPEC, 'utf8'));
+        if (spec.mode !== 'profile' || !(spec.interval_s > 0) || path.dirname(to) !== spec.out_dir) return;
+        assert.doesNotThrow(() => JSON.parse(fs.readFileSync(to, 'utf8')), 'the real probe must write valid JSON before controlled corruption');
+        fs.writeFileSync(to, 'PRIVATE malformed probe report');
+        fs.writeFileSync(process.env.FA_DIAGNOSTIC_CORRUPTION_OBSERVED, 'report-corrupted=1');
+        corrupted = true;
+      };\n`,
+    );
+  }
   for (const args of [
     ['init', '--quiet'],
     ['add', 'lib.cjs', 'package.json'],
@@ -435,9 +465,12 @@ function replayScan(t, { mode = 'empty', enabled = false } = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      NODE_OPTIONS: `--require=${join(state, 'inspector.cjs')}`,
+      NODE_OPTIONS: `--require=${join(state, 'inspector.cjs')}${reportIo}`,
       FAST_PROBE_DEBUG: '1',
       FAST_PROBE_PROFILE_DIAGNOSTICS: enabled ? '1' : '',
+      [focusDiagnosticsEnv]: enabled ? '1' : '',
+      FA_DIAGNOSTIC_CORRUPT_TARGET: join(base, 'lib.cjs'),
+      FA_DIAGNOSTIC_CORRUPTION_OBSERVED: join(state, 'report-corruption-observed'),
       NODE_TEST_CONTEXT: '',
       NO_COLOR: '1',
       TERM: 'dumb',
@@ -530,8 +563,72 @@ for (const [mode, stage] of [
     if (mode === 'readError') assert.ok(message.includes('profile read failed'));
     assert.ok(!message.includes('Synthetic unrelated warning'));
     assert.ok(!message.includes('PRIVATE'));
+    assert.ok(!scan.notes.includes(reportReadFailed));
+    assert.ok(!message.includes(reportReadFailed));
   });
 }
+
+test('real worker distinguishes a corrupted probe report from raw-unavailable and valid empty profiles', (t) => {
+  const ordinaryRun = replayScan(t, { corruptReport: true });
+  const ordinary = ordinaryRun.scan;
+  assert.equal(
+    readFileSync(join(ordinaryRun.state, 'report-corruption-observed'), 'utf8'),
+    'report-corrupted=1',
+    'the ordinary control also needs one real, externally corrupted report',
+  );
+  // Preserve the existing ordinary problem, including its original decoder
+  // text for normal runs. Only typed diagnostics and the export are sanitized.
+  assert.ok(
+    ordinary.notes.find((note) => note.includes('the probe report') && note.includes('could not be read')),
+  );
+  assert.ok(!ordinary.notes.includes(reportReadFailed));
+  assert.ok(!focusProblem(ordinary, 'lib.cjs::unique', 0).includes('Profiler diagnostics:'));
+
+  const { scan, state } = replayScan(t, { enabled: true, corruptReport: true });
+  // Synthetic corruption of the actual target's probe-report file, not macOS evidence.
+  assert.equal(
+    readFileSync(join(state, 'report-corruption-observed'), 'utf8'),
+    'report-corrupted=1',
+    'the controlled external IO hook must actually corrupt the target report',
+  );
+  assert.deepEqual(ordinary.hot, []);
+  assert.deepEqual(scan.hot, [], 'a failed report must not invent measured functions');
+  assert.equal(
+    scan.notes.some((note) => note.startsWith('profile diagnostic stage=raw-')),
+    false,
+    'a corrupt target report must not be registered as valid raw-empty/raw-populated evidence',
+  );
+  assert.ok(scan.notes.includes(reportReadFailed), JSON.stringify(scan.notes));
+  const message = focusWithDiagnostics(scan, 'lib.cjs::unique', 0);
+  assert.ok(message.includes(reportReadFailed));
+  assert.ok(!message.includes('the probe report'), 'the focus marker has no raw problem or filename');
+  assert.ok(!message.includes('expected value at line'), 'the focus marker has no raw decoder message');
+  const output = join(state, 'diagnostic');
+  mkdirSync(output);
+  saveProfileDiagnosticSession(output, { id: 'report-failure', created: 1, scan });
+  const saved = readSession(output);
+  assert.deepEqual(saved.scan.notes, [reportReadFailed]);
+  assert.equal(
+    saved.scan.notes.some((note) => note.startsWith('profile diagnostic stage=raw-')),
+    false,
+    'the report-corrupt fixture must not accidentally be treated as another synthetic raw stage',
+  );
+  const artifact = JSON.stringify(saved);
+  for (const privateText of ['PRIVATE', state, 'the probe report', 'probe-', 'expected value at line'])
+    assert.equal(artifact.includes(privateText), false, `report artifact leaks ${privateText}`);
+
+  const emptyRun = replayScan(t, { enabled: true });
+  const empty = emptyRun.scan;
+  assert.equal(existsSync(join(emptyRun.state, 'report-corruption-observed')), false);
+  assert.ok(empty.notes.some((note) => note.startsWith('profile diagnostic stage=raw-empty;')));
+  assert.ok(!empty.notes.includes(reportReadFailed), 'valid empty is not a report read failure');
+  assert.ok(!focusWithDiagnostics(empty, 'lib.cjs::unique', 0).includes(reportReadFailed));
+  const unavailableRun = replayScan(t, { mode: 'readError', enabled: true });
+  const unavailable = unavailableRun.scan;
+  assert.equal(existsSync(join(unavailableRun.state, 'report-corruption-observed')), false);
+  assert.ok(unavailable.notes.some((note) => note.startsWith('profile diagnostic stage=raw-unavailable;')));
+  assert.ok(!unavailable.notes.includes(reportReadFailed), 'raw-unavailable is not a report read failure');
+});
 
 test('opt-in identities do not alter function mapping or unavailable call counters', () => {
   const ordinary = replayProbe('populated');
@@ -612,4 +709,50 @@ test('post-merge unresolved source identities keep known and sampled states dist
   );
   assert.equal((bounded.match(/identity=/g) || []).length, 8);
   assert.ok(bounded.includes('hot identities omitted=3'));
+});
+
+test('opt-in all-hot identities include actual known states and exact eight-row omissions', () => {
+  const hot = Array.from({ length: 11 }, (_, i) =>
+    Object.freeze({
+      symbol: Object.freeze({
+        file: i === 0 ? 'lib.cjs' : `lib-${i}.cjs`,
+        line: i + 1,
+        name: i === 0 ? 'unique[]' : `first${i}`,
+      }),
+      self: 0.1,
+      total: 0.1,
+      share: 0.01,
+      calls: i === 1 ? null : i,
+      pure: true,
+      known: i >= 3,
+      ...(i === 1 ? { sampled: false } : {}),
+    }),
+  );
+  const scan = Object.freeze({
+    level: 'replay',
+    hot: Object.freeze(hot),
+    issues: Object.freeze([]),
+    notes: Object.freeze([]),
+    files: 11,
+  });
+  const before = JSON.stringify(scan);
+  assert.ok(!focusProblem(scan, 'lib.cjs::unique', 0).includes('Profiler diagnostics:'));
+  const message = focusWithDiagnostics(scan, 'lib.cjs::unique', 0);
+  assert.equal(JSON.stringify(scan), before);
+  assert.ok(message.includes('hot_rows=11; known=false=3; known=true=8'));
+  assert.ok(message.includes('hot identities omitted=3'), '11 source-order rows minus the cap of eight');
+  // Independently known expected rows: the first three are unresolved and
+  // rows four through eight resolve to known source. The last three are omitted.
+  assert.equal(symbolId(hot[0].symbol), 'lib.cjs::unique[]');
+  assert.deepEqual(
+    message.split('\n').filter((line) => line.startsWith('stage=hot;')),
+    hot
+      .slice(0, 8)
+      .map(
+        (row, index) =>
+          `stage=hot; identity="${symbolId(row.symbol)}"; known=${index >= 3}; sampled=${index === 1 ? 'false' : 'unknown'}; calls=${index === 1 ? 'unavailable' : index}`,
+      ),
+  );
+  for (const absent of ['lib-8.cjs', 'lib-9.cjs', 'lib-10.cjs'])
+    assert.ok(!message.includes(absent), 'only the bounded first eight rows may be appended');
 });

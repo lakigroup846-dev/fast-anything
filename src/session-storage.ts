@@ -12,6 +12,7 @@ const gated = 'session-confirmation.json';
 export const MAX_DIAGNOSTIC_IDENTITIES = 8;
 
 const failedProfileRead = 'the CPU profile could not be read';
+const failedProfileReportRead = 'profile-report-read-failed';
 const profileSummary =
   /^profile diagnostic stage=raw-(?:unavailable|empty|populated); kind=profile;(?: (?:interval_ms=\d+|samples=(?:\d+|unavailable)|nodes=(?:\d+|unavailable)|known=not-yet-determined);?)+$/;
 const profileIdentity =
@@ -28,9 +29,12 @@ function unsafeSourceIdentity(file: string) {
   );
 }
 
-type ProfileDiagnosticKind = 'read-failed' | 'summary' | 'identity' | 'omitted';
+type ProfileDiagnosticKind = 'read-failed' | 'report-read-failed' | 'summary' | 'identity' | 'omitted';
 export function profileDiagnosticKind(note: string): ProfileDiagnosticKind | undefined {
   if (note.startsWith(failedProfileRead)) return 'read-failed';
+  // Unlike a runtime profile.read failure, this is the typed Rust result of
+  // reading or decoding its already-written probe report. Keep only the type.
+  if (note === failedProfileReportRead) return 'report-read-failed';
   if (profileSummary.test(note)) return 'summary';
   const raw = profileIdentity.exec(note);
   if (raw && !unsafeSourceIdentity(raw[1]!)) return 'identity';
