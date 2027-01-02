@@ -10,7 +10,7 @@ See the [upgrade guide](docs/migrating-from-v4.md), [agent setup](docs/agents.md
 - The JSON inventory now reports `profile` as `builtin`, `node` or `custom`. Use `replay` to distinguish integrated replay, automatic probes and drivers. Ruby call replay now works with JSON 3.
 - Add `fast_diagnose` alongside the 14 existing MCP tools. Report measured child process costs where available, gaps in function coverage and steps for investigating wrappers.
 - Compare saved scans, inspect input scaling and estimate timing noise with `compare`, `scale` and `noise`.
-- Profile a short Node program up to five times until there are 20 samples, and report the mean of one run. A single short profile could miss the function that does the work.
+- Profile a short Node program up to five times until there are 20 samples, and report the mean as a single run. A single short profile could miss the function that does the work.
 - Separate build time from runtime. Report repeated inputs by call site, costly imports, callers and incomplete samples. Represent unavailable call counts as null.
 - Reuse compatible source graphs, follow more TypeScript re-exports and group Python edits by file.
 

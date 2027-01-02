@@ -194,7 +194,7 @@ This example skips a line like `elapsed=284 ms`. All remaining bytes must match,
 
 A replay scan compares stdout with the clean run. If it changes under the profiler or while counting arguments, the CLI warns you and discards the extra counts. Verify the input data and logs before using the profile. A discrepancy while recording calls or tracing the original program stops verification before timing.
 
-A Node program can end before the profiler has seen much of it, and a function that does most of the work is then missing from the scan. With fewer than 20 samples the scan profiles the command again, up to five profiling runs in all, and reports the mean of one run. A note says how many runs there were. The scan keeps a single profiling run when the command starts other programs or asks a database or a server, and it drops a repeat that prints something else. At the limit it reports only the functions it has samples of.
+A Node program can end before the profiler has seen much of it, and a function that does most of the work is then missing from the scan. With fewer than 20 samples the scan profiles the command again, up to five profiling runs in all, and reports their mean as a single run. A note says how many there were. The scan keeps a single profiling run when the command starts other programs or asks a database or a server, and it drops a repeat that prints something else. At the limit it reports only the functions it has samples of.
 
 Set `[plays]` with `native = "never"` to disable ports for a project. The configuration key follows the older native-extension terminology. The CLI flag `--native` selects same-language edits.
 

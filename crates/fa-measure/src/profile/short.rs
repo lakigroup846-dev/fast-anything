@@ -113,7 +113,8 @@ mod tests {
         }
     }
 
-    /// One run of `wall` seconds with these samples and functions, the second called by the first.
+    /// One run of `wall` seconds with these samples and functions, the second called by the first. The
+    /// program itself ran for half of that, and the sampler for a quarter.
     fn run(samples: u64, wall: f64, functions: Vec<ProbeFunction>) -> Profiled {
         let stacks =
             vec![Stack { frames: (0..functions.len() as u32).collect(), self_s: functions.last().unwrap().self_s }];
@@ -125,8 +126,8 @@ mod tests {
         let report = ProbeReport {
             pid: samples as u32,
             samples: Some(samples),
-            watched_s: wall / 2.0,
-            ran_s: Some(wall),
+            watched_s: wall / 4.0,
+            ran_s: Some(wall / 2.0),
             functions,
             edges,
             stacks,
@@ -172,7 +173,8 @@ mod tests {
 
         let (sample, reports) = all;
         assert_eq!((sample.wall_s, sample.cpu_s, sample.peak_rss_bytes), (2.0, Some(2.0), Some(8)));
-        let p = assemble(&reports, &[], None, ProfileMeta { sample, ..ProfileMeta::default() });
+        let meta = ProfileMeta { sample, clean_wall_s: Some(0.1), ..ProfileMeta::default() };
+        let p = assemble(&reports, &[], None, meta.clone());
         let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-12, "{a} is not {b}");
         let (main, work) = (p.function("app.js::main").unwrap(), p.function("app.js::work").unwrap());
         near(main.self_s, 0.2);
@@ -183,7 +185,10 @@ mod tests {
         assert_eq!(p.edges.len(), 1);
         near(p.edges[0].total_s, 0.2);
         near(p.stacks.iter().map(|s| s.self_s).sum(), 0.3);
-        near(p.wall(), 2.0);
+        near(p.wall(), 1.0);
+        // A process that does not know when it was started has only the time the sampler saw.
+        let unknown: Vec<_> = reports.iter().map(|r| ProbeReport { ran_s: None, ..r.clone() }).collect();
+        near(assemble(&unknown, &[], None, meta).wall(), 0.5);
         assert_eq!((p.io.len(), p.io[0].count, p.io[0].total_s), (1, 3, 0.01));
         assert_eq!((p.imports.len(), p.imports[0].total_s), (1, 0.02));
     }
