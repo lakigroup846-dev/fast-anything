@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseDocument } from 'yaml';
 import { tmpdir } from 'node:os';
@@ -394,11 +402,23 @@ test('explicit instrumented repetition keeps the existing sanitized session with
 
 // The same public scan workload takes the real Node probe, Rust merge, source
 // graph, JSON serialization path, and production focus-error selection.
-function replayScan(t, { mode = 'empty', enabled = false, corruptReport = false } = {}) {
+function replayScan(
+  t,
+  {
+    mode = 'empty',
+    enabled = false,
+    corruptReport = false,
+    scriptAlias = false,
+    differentTarget = false,
+  } = {},
+) {
   const state = mkdtempSync(join(tmpdir(), 'fa-replay-diagnostics-'));
   const base = join(state, 'project');
+  const workload = scriptAlias ? 'alias.cjs' : 'lib.cjs';
   t.after(() => rmSync(state, { recursive: true, force: true }));
   mkdirSync(base);
+  if (scriptAlias) symlinkSync('lib.cjs', join(base, workload));
+  if (differentTarget) writeFileSync(join(base, 'different.cjs'), 'module.exports = 1;\n');
   writeFileSync(
     join(base, 'lib.cjs'),
     'function target() { return 1; }\nfor (let i = 0; i < 100; i++) target();\n',
@@ -426,7 +446,12 @@ function replayScan(t, { mode = 'empty', enabled = false, corruptReport = false 
       fs.renameSync = (from, to) => {
         renameSync(from, to);
         if (corrupted || path.basename(to) !== 'probe-' + process.pid + '.json') return;
-        if (path.resolve(process.argv[1] || '') !== process.env.FA_DIAGNOSTIC_CORRUPT_TARGET) return;
+        // The workload may launch the same file through its canonical name.
+        // Resolve test-side symlink spellings; the intended script is still required.
+        const script = process.argv[1];
+        const target = process.env.FA_DIAGNOSTIC_CORRUPT_TARGET;
+        if (!script || !target) return;
+        if (fs.realpathSync(path.resolve(script)) !== fs.realpathSync(target)) return;
         if (!process.env.FAST_PROBE_SPEC) return;
         const spec = JSON.parse(fs.readFileSync(process.env.FAST_PROBE_SPEC, 'utf8'));
         if (spec.mode !== 'profile' || !(spec.interval_s > 0) || path.dirname(to) !== spec.out_dir) return;
@@ -459,7 +484,7 @@ function replayScan(t, { mode = 'empty', enabled = false, corruptReport = false 
       op: 'scan',
       base,
       state,
-      argv: [process.execPath, 'lib.cjs'],
+      argv: [process.execPath, workload],
       workload: 'adhoc',
     }),
     encoding: 'utf8',
@@ -469,7 +494,7 @@ function replayScan(t, { mode = 'empty', enabled = false, corruptReport = false 
       FAST_PROBE_DEBUG: '1',
       FAST_PROBE_PROFILE_DIAGNOSTICS: enabled ? '1' : '',
       [focusDiagnosticsEnv]: enabled ? '1' : '',
-      FA_DIAGNOSTIC_CORRUPT_TARGET: join(base, 'lib.cjs'),
+      FA_DIAGNOSTIC_CORRUPT_TARGET: join(base, differentTarget ? 'different.cjs' : 'lib.cjs'),
       FA_DIAGNOSTIC_CORRUPTION_OBSERVED: join(state, 'report-corruption-observed'),
       NODE_TEST_CONTEXT: '',
       NO_COLOR: '1',
@@ -628,6 +653,30 @@ test('real worker distinguishes a corrupted probe report from raw-unavailable an
   assert.equal(existsSync(join(unavailableRun.state, 'report-corruption-observed')), false);
   assert.ok(unavailable.notes.some((note) => note.startsWith('profile diagnostic stage=raw-unavailable;')));
   assert.ok(!unavailable.notes.includes(reportReadFailed), 'raw-unavailable is not a report read failure');
+});
+
+test('real report corruption accepts only the same underlying workload, including an alias', (t) => {
+  const aliasedRun = replayScan(t, { enabled: true, corruptReport: true, scriptAlias: true });
+  assert.equal(
+    readFileSync(join(aliasedRun.state, 'report-corruption-observed'), 'utf8'),
+    'report-corrupted=1',
+    'the alias and the real workload name must identify the same actual script',
+  );
+  assert.ok(aliasedRun.scan.notes.includes(reportReadFailed));
+  assert.ok(focusWithDiagnostics(aliasedRun.scan, 'lib.cjs::unique', 0).includes(reportReadFailed));
+
+  const differentRun = replayScan(t, { enabled: true, corruptReport: true, differentTarget: true });
+  assert.equal(
+    existsSync(join(differentRun.state, 'report-corruption-observed')),
+    false,
+    'an existing but different script must never be corrupted',
+  );
+  assert.ok(
+    differentRun.scan.notes.some((note) => note.startsWith('profile diagnostic stage=raw-')),
+    'the non-target workload must retain a real, valid probe report',
+  );
+  assert.ok(!differentRun.scan.notes.includes(reportReadFailed));
+  assert.ok(!focusWithDiagnostics(differentRun.scan, 'lib.cjs::unique', 0).includes(reportReadFailed));
 });
 
 test('opt-in identities do not alter function mapping or unavailable call counters', () => {
