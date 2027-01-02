@@ -145,7 +145,7 @@ function gitFixture(t) {
 }
 
 // Structural validation only; this does not claim that macOS has run.
-test('the targeted macOS workflow repeats the unchanged oracle and retains only its session', () => {
+test('the targeted macOS workflow repeats the unchanged oracle and retains only its session', (t) => {
   const parsed = parseDocument(
     readFileSync(new URL('../.github/workflows/macos-profiler-diagnostics.yml', import.meta.url), 'utf8'),
   );
@@ -190,7 +190,15 @@ test('the targeted macOS workflow repeats the unchanged oracle and retains only 
   );
   const instrumented = steps.at(-2);
   assert.equal(instrumented.run, 'node scripts/qa/profile-diagnostics-repeat.mjs');
-  assert.equal(instrumented.env?.[focusDiagnosticsEnv], '1');
+  assert.equal(instrumented.env?.[focusDiagnosticsEnv], undefined);
+  const repeatSource = readFileSync(
+    new URL('../scripts/qa/profile-diagnostics-repeat.mjs', import.meta.url),
+    'utf8',
+  );
+  const parentGuard = repeatSource.indexOf('for (const [name, value] of Object.entries(process.env))');
+  const trustedFork = repeatSource.indexOf("FA_PROFILE_DIAGNOSTICS: '1',");
+  assert.ok(parentGuard >= 0, 'the unchanged runner rejects inherited profiler injection');
+  assert.ok(trustedFork > parentGuard, 'only the trusted fork receives the focus opt-in after the guard');
   assert.strictEqual(
     steps.filter((step) => step.run === 'cargo fetch --locked').at(-1).env.CARGO_NET_OFFLINE,
     'false',
@@ -231,6 +239,26 @@ test('the targeted macOS workflow repeats the unchanged oracle and retains only 
     assert.match(refused.stderr, new RegExp(variable));
     assert.doesNotMatch(refused.stderr + refused.stdout, /PRIVATE-(?:VALUE|EXPORT)/);
   }
+  const guardedCwd = mkdtempSync(join(tmpdir(), 'fa-profile-parent-guard-'));
+  t.after(() => rmSync(guardedCwd, { recursive: true, force: true }));
+  const rejectedParent = spawnSync(
+    process.execPath,
+    [resolve('scripts/qa/profile-diagnostics-repeat.mjs')],
+    {
+      cwd: guardedCwd,
+      env: {
+        ...clean,
+        GITHUB_WORKSPACE: guardedCwd,
+        FAST_PROBE_PROFILE_DIAGNOSTICS_DIR: join(guardedCwd, 'diagnostic'),
+        [focusDiagnosticsEnv]: 'PRIVATE-VALUE',
+      },
+      encoding: 'utf8',
+      timeout: 10000,
+    },
+  );
+  assert.equal(rejectedParent.status, 1, rejectedParent.stderr);
+  assert.match(rejectedParent.stderr, new RegExp(focusDiagnosticsEnv));
+  assert.doesNotMatch(rejectedParent.stderr + rejectedParent.stdout, /PRIVATE-VALUE|\[HEAVY\]/);
 });
 
 test('explicit instrumented repetition keeps the existing sanitized session without changing the verdict test', async (t) => {
