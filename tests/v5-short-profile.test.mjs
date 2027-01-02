@@ -26,7 +26,7 @@ const focus = 'lib.mjs::unique';
 const times = (n, where) => Array(n).fill(where);
 
 /** Scans the program with these samples, a list for each profiling run, and plans an edit of `unique`. */
-async function scan(t, samples, { changes = false } = {}) {
+async function scan(t, samples, { changes = false, faults = [] } = {}) {
   const box = mkdtempSync(join(tmpdir(), 'fa-short-profile-'));
   const names = ['FAST_ANYTHING_HOME', 'NODE_OPTIONS', 'NODE_TEST_CONTEXT'];
   const old = names.map((name) => [name, process.env[name]]);
@@ -41,7 +41,7 @@ async function scan(t, samples, { changes = false } = {}) {
   const taken = join(box, 'taken');
   for (const dir of [root, taken]) mkdirSync(dir);
   for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
-  writeFileSync(join(box, 'sampler.cjs'), sampler(taken, samples, changes));
+  writeFileSync(join(box, 'sampler.cjs'), sampler(taken, samples, changes, faults));
   process.env.FAST_ANYTHING_HOME = join(box, 'home');
   process.env.NODE_OPTIONS = '--require=' + JSON.stringify(join(box, 'sampler.cjs').replaceAll('\\', '/'));
   delete process.env.NODE_TEST_CONTEXT;
@@ -55,6 +55,7 @@ async function scan(t, samples, { changes = false } = {}) {
   return {
     ...planned,
     scan: result,
+    notes: result.notes,
     runs: readdirSync(taken).length,
     row: (file, name) => result.hot.find((h) => h.symbol.file === file && h.symbol.name === name),
     averaged: result.notes.filter((note) => /profiling runs/.test(note)),
@@ -62,14 +63,18 @@ async function scan(t, samples, { changes = false } = {}) {
 }
 
 // Every sample stands for 2 ms. A function without samples is not in the profile at all, as with V8.
-const sampler = (taken, samples, changes) => `
+const sampler = (taken, samples, changes, faults) => `
   const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
   const { dirname, join } = require('node:path');
   const { pathToFileURL } = require('node:url');
   const run = readdirSync(${JSON.stringify(taken)}).length;
-  const spec = process.env.FAST_PROBE_SPEC;
-  if (${changes} && run > 0 && spec && JSON.parse(readFileSync(spec, 'utf8')).mode === 'profile')
-    console.log('another path');
+  const spec = process.env.FAST_PROBE_SPEC ? JSON.parse(readFileSync(process.env.FAST_PROBE_SPEC, 'utf8')) : null;
+  if (${changes} && run > 0 && spec?.mode === 'profile') console.log('another path');
+  for (const { run: at, problem } of ${JSON.stringify(faults)}) {
+    if (at !== run || spec?.mode !== 'profile') continue;
+    if (problem === 'report') writeFileSync(join(spec.out_dir, 'probe-999999.json'), '{broken');
+    if (problem === 'file') writeFileSync('left-behind.txt', 'x');
+  }
   const profile = () => {
     const all = ${JSON.stringify(samples)};
     const ids = { root: 1, other: 2, app: 3, unique: 4 };
@@ -103,6 +108,9 @@ const sampler = (taken, samples, changes) => `
   };`;
 const near = (actual, expected, what) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} is not ${expected}`);
+const probeProblem = (note) => note.startsWith('the probe report probe-999999.json could not be read: ');
+const leftoverProblem = (note) =>
+  /^the workload left 1 file\(s\) that git does not track and `outputs` does not list \(left-behind\.txt\)/.test(note);
 
 test('a function that the first short profile missed is found by profiling again', async (t) => {
   const {
@@ -171,4 +179,67 @@ test('a run that prints something else is not mixed in', async (t) => {
   near(row('app.mjs', '(module)').self, 0.002, 'the first run alone');
   assert.equal(found.stdoutChecks.profile, true, 'the profile that is kept did print the same');
   assert.deepEqual(averaged, []);
+});
+
+test('a broken probe report only in the second profiling run is noted, and the mean is still noted after it', async (t) => {
+  const { error, runs, notes, averaged } = await scan(
+    t,
+    [[...times(5, 'other'), 'app'], ['other', ...times(19, 'unique')]],
+    { faults: [{ run: 1, problem: 'report' }] },
+  );
+  assert.equal(error, undefined, error?.message);
+  assert.equal(runs, 2);
+  const probes = notes.filter(probeProblem);
+  assert.equal(probes.length, 1, 'the problem of the second run is noted once');
+  assert.deepEqual(notes.filter(leftoverProblem), []);
+  assert.deepEqual(
+    notes.filter((note) => probeProblem(note) || /profiling runs/.test(note)),
+    [probes[0], 'The program ends after few samples, so 2 profiling runs were averaged, with 26 samples in all.'],
+  );
+  assert.deepEqual(averaged, [
+    'The program ends after few samples, so 2 profiling runs were averaged, with 26 samples in all.',
+  ]);
+});
+
+test('problems of repeated profiling runs are noted once, after the first run and before the mean', async (t) => {
+  const { error, runs, notes, averaged } = await scan(
+    t,
+    [[...times(5, 'other'), 'app'], ['other', ...times(19, 'unique')]],
+    {
+      faults: [
+        { run: 0, problem: 'report' },
+        { run: 1, problem: 'report' },
+        { run: 1, problem: 'file' },
+      ],
+    },
+  );
+  assert.equal(error, undefined, error?.message);
+  assert.equal(runs, 2);
+  const probes = notes.filter(probeProblem);
+  const leftovers = notes.filter(leftoverProblem);
+  assert.equal(probes.length, 1, 'the same problem in both runs is noted once');
+  assert.equal(leftovers.length, 1, 'the problem of the second run is noted');
+  assert.deepEqual(
+    notes.filter((note) => probeProblem(note) || leftoverProblem(note) || /profiling runs/.test(note)),
+    [
+      probes[0],
+      leftovers[0],
+      'The program ends after few samples, so 2 profiling runs were averaged, with 26 samples in all.',
+    ],
+  );
+  assert.deepEqual(averaged, [
+    'The program ends after few samples, so 2 profiling runs were averaged, with 26 samples in all.',
+  ]);
+});
+
+test('a problem of a repeated run that is left out is not noted', async (t) => {
+  const { error, runs, notes, averaged } = await scan(t, [['app'], times(20, 'unique')], {
+    changes: true,
+    faults: [{ run: 1, problem: 'report' }],
+  });
+  assert.match(error?.message ?? '', /^No measured function matches --focus lib\.mjs::unique\./);
+  assert.equal(runs, 2, 'the differing run is the last');
+  assert.deepEqual(averaged, []);
+  assert.deepEqual(notes.filter(probeProblem), []);
+  assert.deepEqual(notes.filter(leftoverProblem), []);
 });

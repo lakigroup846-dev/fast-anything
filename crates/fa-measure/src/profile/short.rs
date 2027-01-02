@@ -15,8 +15,8 @@ const RUNS: usize = 5;
 /// No other run starts this long after the first one did.
 const LONG: Duration = Duration::from_secs(10);
 
-/// What is kept of one profiling run.
-pub(super) type Profiled = (RunSample, Vec<ProbeReport>);
+/// What is kept of one profiling run: its sample, reports and problems.
+pub(super) type Profiled = (RunSample, Vec<ProbeReport>, Vec<String>);
 
 /// The samples of a run that may be taken again: of one process, whose probe counts them, and which
 /// asked nothing of a database, a server or another program. Those would be asked once more.
@@ -58,12 +58,13 @@ pub(super) fn fill(
 /// imports, allocations, tests) stays as the first run had it.
 fn average(run: &mut Profiled, more: Vec<Profiled>) {
     let runs = (1 + more.len()) as f64;
-    let (sample, reports) = run;
-    for (other, found) in more {
+    let (sample, reports, problems) = run;
+    for (other, found, noted) in more {
         sample.wall_s += other.wall_s;
         sample.cpu_s = sample.cpu_s.zip(other.cpu_s).map(|(a, b)| a + b);
         sample.peak_rss_bytes = sample.peak_rss_bytes.max(other.peak_rss_bytes);
         reports.extend(found);
+        problems.extend(noted);
     }
     sample.wall_s /= runs;
     sample.cpu_s = sample.cpu_s.map(|cpu| cpu / runs);
@@ -143,7 +144,7 @@ mod tests {
         };
         let sample =
             RunSample { wall_s: wall, cpu_s: Some(wall), peak_rss_bytes: Some(samples), ..RunSample::default() };
-        (sample, vec![report])
+        (sample, vec![report], Vec::new())
     }
 
     /// Fills `first` from `others` and says how often another run was asked for.
@@ -171,7 +172,7 @@ mod tests {
         );
         assert!(all.1.iter().all(|r| r.pid == 6));
 
-        let (sample, reports) = all;
+        let (sample, reports, _) = all;
         assert_eq!((sample.wall_s, sample.cpu_s, sample.peak_rss_bytes), (2.0, Some(2.0), Some(8)));
         let meta = ProfileMeta { sample, clean_wall_s: Some(0.1), ..ProfileMeta::default() };
         let p = assemble(&reports, &[], None, meta.clone());
@@ -217,7 +218,7 @@ mod tests {
     #[test]
     fn a_run_that_cannot_be_compared_ends_it_and_changes_nothing() {
         let first = run(4, 0.1, vec![f("main", 0.1, 0.1)]);
-        let several = (first.0.clone(), vec![first.1[0].clone(), first.1[0].clone()]);
+        let several = (first.0.clone(), vec![first.1[0].clone(), first.1[0].clone()], Vec::new());
         for other in [None, Some(several)] {
             let mut all = first.clone();
             assert_eq!(filled(&mut all, vec![other]), (1, None));

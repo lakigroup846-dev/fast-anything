@@ -179,7 +179,11 @@ pub fn measure_with_observation<'g>(
     let same_profile = same(&profiled)?;
     let mut averaged = None;
     if same_profile {
-        let mut all = (profiled.sample.clone(), std::mem::take(&mut profiled.reports));
+        let mut all = (
+            profiled.sample.clone(),
+            std::mem::take(&mut profiled.reports),
+            std::mem::take(&mut profiled.problems),
+        );
         let mut n = 1;
         averaged = short::fill(&mut all, began, |samples| {
             n += 1;
@@ -188,9 +192,9 @@ pub fn measure_with_observation<'g>(
             let mut spec = RunSpec::new(tree, workload, opts.hygiene, &out);
             spec.probe = Some(probe.clone());
             let next = run::run(project, &spec, progress)?;
-            Ok((next.ok && same(&next)?).then_some((next.sample, next.reports)))
+            Ok((next.ok && same(&next)?).then_some((next.sample, next.reports, next.problems)))
         })?;
-        (profiled.sample, profiled.reports) = all;
+        (profiled.sample, profiled.reports, profiled.problems) = all;
     }
     let meta = ProfileMeta {
         id,
