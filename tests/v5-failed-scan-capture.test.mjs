@@ -32,7 +32,7 @@ const settings = [
 ];
 
 /** A project whose function takes long enough to be sampled on any machine, with the capture on or off. */
-function project(t, { capture = true } = {}) {
+function project(t, { capture = true, lib = '', app = '' } = {}) {
   const box = mkdtempSync(join(tmpdir(), 'fa-failed-scan-'));
   const old = settings.map((name) => [name, process.env[name]]);
   t.after(() => {
@@ -48,11 +48,13 @@ function project(t, { capture = true } = {}) {
   mkdirSync(root);
   writeFileSync(
     join(root, 'lib.mjs'),
-    'export function unique(n) {\n  let x = 0;\n  for (let i = 0; i < n; i++) x = (x + i * 7) % 1000003;\n  return x;\n}\n',
+    'export function unique(n) {\n  let x = 0;\n  for (let i = 0; i < n; i++) x = (x + i * 7) % 1000003;\n  return x;\n}\n' +
+      lib,
   );
   writeFileSync(
     join(root, 'app.mjs'),
-    "import { unique } from './lib.mjs';\nlet n = 0;\nfor (let i = 0; i < 6; i++) n += unique(10_000_000);\nconsole.log(n);\n",
+    "import { unique } from './lib.mjs';\nlet n = 0;\nfor (let i = 0; i < 6; i++) n += unique(10_000_000);\nconsole.log(n);\n" +
+      app,
   );
   process.env.FAST_ANYTHING_HOME = join(box, 'home');
   if (capture) {
@@ -383,7 +385,7 @@ test('a record keeps known counters and project names, and counts evidence it ca
   assert.deepEqual(
     raw.rows.map((r) => [r.script, r.name, r.stack]),
     [
-      ['(unresolved)', 'a__b__', 1],
+      ['(unresolved)', '(redacted)', 1],
       ['(unresolved)', 'up', 1],
       ['lib.mjs', 'unique', 4],
     ],
@@ -555,7 +557,7 @@ test('missing, cut short, contradictory or unrelated evidence names no step', as
       },
     ],
     [/sampled functions is cut/, (scan) => (dropRaw(scan), (scan.profiles[0].raw.omitted.rows = 1))],
-    [/sampled functions is cut/, (scan) => (dropRaw(scan), (scan.profiles[0].raw.omitted.rows = null))],
+    [/has no raw\.omitted\.rows/, (scan) => (dropRaw(scan), (scan.profiles[0].raw.omitted.rows = null))],
     [/nodes the profile/, (scan) => (dropRaw(scan), (scan.profiles[0].raw.unknown_samples = 1))],
     [/place is not known/, (scan) => (dropRaw(scan), (scan.profiles[0].raw.classes.unplaced.nodes = 1))],
     [/from V8 and present later/, (scan) => void (scan.profiles[0].raw.rows = [])],
@@ -572,6 +574,249 @@ test('missing, cut short, contradictory or unrelated evidence names no step', as
     assert.equal(found.stage, null, reason + ' gave ' + JSON.stringify(found));
     assert.match(found.reason, reason);
   }
+});
+
+// What the probe and the worker write for a scan that lost the function at each step. Every list has a row
+// of the module too, so that the fields of a row can be taken away when the function itself is not listed.
+function notesOf(stage) {
+  const at = (file, name) => ({ file, name, line: 1 });
+  const unique = at('lib.mjs', 'unique');
+  const main = at('app.mjs', '(module)');
+  const steps = ['collection', 'conversion', 'merge', 'name-mapping', 'selection'];
+  const reached = (step) => steps.indexOf(stage) > steps.indexOf(step);
+  const classes = 'root program idle gc native runtime probe project outside unplaced'.split(' ');
+  const row = (script, name) => ({
+    script,
+    line: 1,
+    column: 1,
+    name,
+    nodes: 1,
+    direct: 4,
+    stack: 4,
+    ticks: [],
+    tick_lines: 0,
+  });
+  return {
+    profile: {
+      v: 1,
+      stage: 'profile',
+      pid: 7,
+      thread: 0,
+      raw: {
+        available: true,
+        nodes: 12,
+        samples: 8,
+        unknown_samples: 0,
+        classes: Object.fromEntries(
+          classes.map((kind) => [
+            kind,
+            { nodes: kind === 'unplaced' ? 0 : 1, direct: kind === 'project' ? 8 : 0 },
+          ]),
+        ),
+        rows: [row('app.mjs', ''), ...(reached('collection') ? [row('lib.mjs', 'unique')] : [])],
+        omitted: { rows: 0, direct: 0 },
+      },
+      converted: {
+        completed: true,
+        functions: 2,
+        project: 2,
+        spacing_us: 0,
+        rows: [main, ...(reached('conversion') ? [unique] : [])].map((s) => ({
+          ...s,
+          self_us: 1,
+          total_us: 1,
+        })),
+        omitted: 0,
+      },
+    },
+    merged: {
+      v: 1,
+      stage: 'merged',
+      reports: 1,
+      functions: 2,
+      project: 2,
+      omitted: 0,
+      rows: [
+        { reported: main, merged: main, known: false },
+        ...(stage === 'merge' ? [{ reported: unique, merged: null, known: true }] : []),
+        ...(stage === 'name-mapping'
+          ? [{ reported: unique, merged: at('lib.mjs', 'other'), known: true }]
+          : []),
+        ...(stage === 'selection' ? [{ reported: unique, merged: unique, known: true }] : []),
+      ],
+    },
+    hot: { v: 1, stage: 'hot', rows: [{ symbol: main, known: false }], omitted: 0 },
+  };
+}
+/** The step found for these notes, written and read as they are in a real capture. */
+async function locateNotes(notes, { probes = 1, matches = 0 } = {}) {
+  const { scanRecord } = await import('../dist/scan-evidence.js');
+  const { locate } = await import('../scripts/qa/failed-scan-stage.mjs');
+  const texts = Object.values(notes).map((value) => 'profile evidence ' + JSON.stringify(value));
+  const scan = { level: 'replay', probes, interval: 0, notes: texts, hot: [] };
+  const record = JSON.parse(JSON.stringify(scanRecord({ id: 's-1', created: '', scan })));
+  const at = { file: 'lib.mjs', name: 'unique' };
+  return locate({ session: 's-1', kind: 'no-match', focus: at, matches, scan: record }, record);
+}
+
+// Written from what the answer rests on, not read from the code that checks it.
+const needed = {
+  profile: [
+    'raw',
+    'raw.available',
+    'raw.nodes',
+    'raw.samples',
+    'raw.unknown_samples',
+    'raw.classes',
+    ...'root program idle gc native runtime probe project outside unplaced'
+      .split(' ')
+      .flatMap((kind) => ['', '.nodes', '.direct'].map((field) => 'raw.classes.' + kind + field)),
+    'raw.omitted',
+    'raw.omitted.rows',
+    'raw.rows',
+    ...['script', 'name', 'nodes', 'direct', 'stack'].map((field) => 'raw.rows.0.' + field),
+    'converted',
+    'converted.completed',
+    'converted.omitted',
+    'converted.rows',
+    'converted.rows.0.file',
+    'converted.rows.0.name',
+  ],
+  merged: [
+    'reports',
+    'omitted',
+    'rows',
+    'rows.0.reported',
+    'rows.0.reported.file',
+    'rows.0.reported.name',
+    'rows.0.merged',
+    'rows.0.merged.file',
+    'rows.0.merged.name',
+  ],
+  hot: ['omitted', 'rows', 'rows.0.symbol', 'rows.0.symbol.file', 'rows.0.symbol.name'],
+};
+
+test('evidence without any one thing the answer rests on names no step', async () => {
+  const wrong = [];
+  const expectNone = async (what, notes, scan) => {
+    const found = await locateNotes(notes, scan).catch((error) => ({ stage: 'threw ' + error.name }));
+    if (found.stage !== null) wrong.push(what + ' gave ' + found.stage);
+  };
+  for (const stage of ['collection', 'conversion', 'merge', 'name-mapping', 'selection']) {
+    const whole = await locateNotes(notesOf(stage));
+    assert.equal(whole.stage, stage, 'with everything there: ' + JSON.stringify(whole));
+    for (const [note, paths] of Object.entries(needed)) {
+      const { [note]: _, ...others } = notesOf(stage);
+      await expectNone(`${stage} without the ${note} note`, others);
+      for (const path of paths) {
+        const notes = notesOf(stage);
+        const keys = path.split('.');
+        const last = keys.pop();
+        const holder = keys.reduce((value, key) => value[key], notes[note]);
+        assert.ok(last in holder, path + ' is in the whole evidence');
+        delete holder[last];
+        await expectNone(`${stage} without ${note} ${path}`, notes);
+      }
+    }
+    await expectNone(stage + ' without the number of reports', notesOf(stage), { probes: null });
+    await expectNone(stage + ' without the number of matches', notesOf(stage), { matches: null });
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('a name V8 makes up from a path is replaced in the record of a real scan', async (t) => {
+  // Legal JavaScript: V8 names the function after the property it is stored in.
+  const { dir, engine, run } = project(t, {
+    lib: `export const holders = {};
+holders['/Users/PRIVATE/secret'] = function (n) {
+  let x = 0;
+  for (let i = 0; i < n; i++) x = (x + i * 5) % 1000003;
+  return x;
+};
+`,
+    app: `import { holders } from './lib.mjs';
+for (let i = 0; i < 6; i++) n += holders['/Users/PRIVATE/secret'](10_000_000);
+console.log(n);
+`,
+  });
+  const { session, error } = await run();
+  assert.equal(error, null);
+  const notes = engine.vault.load(session).scan.notes.join('\n');
+  assert.match(notes, /holders\.\/Users\/PRIVATE\/secret/, 'V8 did make that name up');
+  const text = readFileSync(join(dir, 'scan-' + session + '.json'), 'utf8');
+  assert.doesNotMatch(text, /PRIVATE|Users|secret/);
+  const { raw, converted } = JSON.parse(text).profiles[0];
+  for (const rows of [
+    raw.rows.filter((r) => r.script === 'lib.mjs'),
+    converted.rows.filter((r) => r.file === 'lib.mjs'),
+  ])
+    assert.deepEqual(
+      rows
+        .map((r) => r.name)
+        .filter(Boolean)
+        .sort(),
+      ['(redacted)', 'unique'],
+    );
+});
+
+test('ordinary names stay apart and any other is replaced, in every list of the record', async () => {
+  const { scanRecord } = await import('../dist/scan-evidence.js');
+  const ordinary = [
+    ...['', 'unique', '(module)', '(anonymous)', 'Shop.run', '#run', 'Shop.#run', 'get total', 'set total'],
+    ...[
+      '$_1',
+      'größe',
+      'Shop.<computed>',
+      '<instance_members_initializer>',
+      '[Symbol.iterator]',
+      'unique[]',
+    ],
+  ];
+  const others = [
+    ...[
+      'holders./Users/PRIVATE/secret',
+      '/Users/PRIVATE',
+      'a./PRIVATE',
+      'C:\\Users\\PRIVATE',
+      'file:PRIVATE',
+    ],
+    ...[
+      '%2FPRIVATE',
+      'a\u2215PRIVATE',
+      '~PRIVATE',
+      'PRIVATE x',
+      'x PRIVATE',
+      'get PRIVATE/x',
+      'PRIVATE\n',
+      '.PRIVATE',
+    ],
+  ];
+  const names = (name) => {
+    const notes = notesOf('selection');
+    notes.profile.raw.rows[1].name = name;
+    for (const row of [notes.profile.converted.rows[1], notes.merged.rows[1].reported]) row.name = name;
+    notes.merged.rows[1] = { reported: { file: 'lib.mjs', name }, merged: { file: 'lib.mjs', name } };
+    notes.hot.rows[0].symbol = { file: 'lib.mjs', name };
+    const hot = [{ symbol: { file: 'lib.mjs', name, line: 1 }, self: 0, total: 0 }];
+    const texts = Object.values(notes).map((value) => 'profile evidence ' + JSON.stringify(value));
+    const scan = { level: 'replay', probes: 1, interval: 0, notes: texts, hot };
+    const record = scanRecord({ id: 's-1', created: '', scan });
+    assert.doesNotMatch(JSON.stringify(record), /PRIVATE/);
+    const [{ raw, converted }] = record.profiles;
+    const { reported, merged } = record.merged.rows[1];
+    return [raw.rows[1], converted.rows[1], reported, merged, record.worker_hot.rows[0], record.hot[0]].map(
+      (r) => r.name,
+    );
+  };
+  for (const name of ordinary) assert.deepEqual(names(name), Array(6).fill(name));
+  for (const name of others) assert.deepEqual(names(name), Array(6).fill('(redacted)'), name);
+
+  // A replaced name in the file of the function is still another name there.
+  const notes = notesOf('collection');
+  notes.profile.raw.rows.push({ ...notes.profile.raw.rows[0], script: 'lib.mjs', name: others[0] });
+  const found = await locateNotes(notes);
+  assert.equal(found.stage, null);
+  assert.match(found.reason, /with another name/);
 });
 
 // A repetition as the runner sees it: the files of seven tests, of which `at` have failed.

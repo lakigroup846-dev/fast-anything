@@ -9,9 +9,11 @@ import { sourceIdentity } from './session-storage.js';
 // file of its own and can never replace the evidence of an earlier one.
 //
 // The probe and the worker send their evidence as notes of the scan. Nothing of a note is copied as it
-// is: known counters are read one by one as numbers, and names go through the same path redaction as
-// the diagnostic session. An unknown field, an argument, an error text or a path outside the project
-// has no place to appear in.
+// is: known counters are read one by one as numbers, files go through the same path redaction as the
+// diagnostic session, and a name is kept only when it reads like the name of a function. An unknown
+// field, an argument, an error text or a path outside the project has no place to appear in.
+//
+// What a note does not have is null here, a counter and a list alike, and never zero or empty.
 const prefix = 'profile evidence ';
 const MAX_PROFILES = 8;
 const MAX_ROWS = 32;
@@ -20,15 +22,23 @@ const MAX_RECORDS = 32;
 type Fields = Record<string, unknown>;
 const fields = (x: unknown): Fields =>
   x && typeof x === 'object' && !Array.isArray(x) ? (x as Fields) : {};
-const rows = (x: unknown) => (Array.isArray(x) ? x.slice(0, MAX_ROWS).map(fields) : []);
+const rows = <T>(x: unknown, each: (row: Fields) => T) =>
+  Array.isArray(x) ? x.slice(0, MAX_ROWS).map((row) => each(fields(row))) : null;
 // The probe and the worker cut their lists themselves, and count what they left out.
 const tooLong = (...lists: unknown[]) => lists.some((x) => Array.isArray(x) && x.length > MAX_ROWS);
 const number = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const flag = (x: unknown) => (typeof x === 'boolean' ? x : null);
+const label = (x: string) => x.replaceAll(/[\x00-\x20"\\]/g, '_').slice(0, 200);
+const file = (x: unknown) => (typeof x === 'string' ? sourceIdentity(x) : null);
+// V8 names a function after the place it is stored in, and a property can be named anything, a path too.
+// Kept are `run`, `Shop.run`, `get total`, `#run`, `Shop.<computed>`, `[Symbol.iterator]` and `(module)`.
+const part = String.raw`(?:#?[\p{ID_Start}$_][\p{ID_Continue}$]*|<[a-z_]+>|\[Symbol\.[A-Za-z]+\])`;
+const ordinary = new RegExp(
+  String.raw`^(?:|\((?:module|anonymous)\)|(?:(?:get|set|static|async) )*${part}(?:\.${part})*(?:\[\])?)$`,
+  'u',
+);
 const name = (x: unknown) =>
-  String(x ?? '')
-    .replaceAll(/[\x00-\x20"\\]/g, '_')
-    .slice(0, 200);
+  typeof x !== 'string' ? null : ordinary.test(x) ? x.slice(0, 200) : '(redacted)';
 const numbers = (x: unknown, keys: string[]) => {
   const from = fields(x);
   return Object.fromEntries(keys.map((key) => [key, number(from[key])]));
@@ -50,15 +60,15 @@ const classes = [
 
 function rawProfile(x: unknown) {
   const raw = fields(x);
-  if (raw.available !== true) return { available: false as const };
+  if (raw.available !== true) return { available: flag(raw.available) };
   const by = fields(raw.classes);
   return {
-    available: true as const,
+    available: true,
     ...numbers(raw, ['nodes', 'samples', 'unknown_samples', 'duration_us']),
     deltas: numbers(raw.deltas, ['count', 'first_us', 'max_us', 'sum_us', 'nonpositive']),
     classes: Object.fromEntries(classes.map((kind) => [kind, numbers(by[kind], ['nodes', 'direct'])])),
-    rows: rows(raw.rows).map((row) => ({
-      script: sourceIdentity(String(row.script ?? '')),
+    rows: rows(raw.rows, (row) => ({
+      script: file(row.script),
       name: name(row.name),
       ...numbers(row, ['line', 'column', 'nodes', 'direct', 'stack', 'tick_lines']),
       ticks: (Array.isArray(row.ticks) ? row.ticks : [])
@@ -71,7 +81,7 @@ function rawProfile(x: unknown) {
 
 const symbol = (x: unknown) => {
   const s = fields(x);
-  return { file: sourceIdentity(String(s.file ?? '')), name: name(s.name), line: number(s.line) };
+  return { file: file(s.file), name: name(s.name), line: number(s.line) };
 };
 
 function profile(x: Fields) {
@@ -82,7 +92,7 @@ function profile(x: Fields) {
     converted: {
       completed: flag(converted.completed),
       ...numbers(converted, ['functions', 'project', 'spacing_us', 'omitted']),
-      rows: rows(converted.rows).map((row) => ({
+      rows: rows(converted.rows, (row) => ({
         ...symbol(row),
         ...numbers(row, ['self_us', 'total_us']),
       })),
@@ -93,9 +103,10 @@ function profile(x: Fields) {
 function merged(x: Fields) {
   return {
     ...numbers(x, ['reports', 'functions', 'project', 'omitted']),
-    rows: rows(x.rows).map((row) => ({
+    rows: rows(x.rows, (row) => ({
       reported: symbol(row.reported),
-      merged: row.merged ? symbol(row.merged) : null,
+      // The worker writes null for a function without a row. Nothing at all is no such statement.
+      merged: row.merged === null ? null : symbol(row.merged),
       known: flag(row.known),
     })),
   };
@@ -104,7 +115,7 @@ function merged(x: Fields) {
 function listed(x: Fields) {
   return {
     ...numbers(x, ['omitted']),
-    rows: rows(x.rows).map((row) => ({ ...symbol(row.symbol), known: flag(row.known) })),
+    rows: rows(x.rows, (row) => ({ ...symbol(row.symbol), known: flag(row.known) })),
   };
 }
 
@@ -130,9 +141,9 @@ export function scanRecord(session: Pick<Session, 'id' | 'created' | 'scan'>) {
   }
   return {
     v: 1,
-    session: name(session.id),
-    created: name(session.created),
-    level: name(scan.level),
+    session: label(session.id),
+    created: label(session.created),
+    level: label(scan.level ?? ''),
     // Processes that reported, as the worker counted them, to compare with the profiles listed here.
     reports: number(scan.probes),
     spacing_us: us(scan.interval || 0),
@@ -173,7 +184,7 @@ export function saveScanRecord(dir: string, session: Session) {
   } catch {
     // The folder is made by the first record.
   }
-  if (kept < MAX_RECORDS) write(dir, 'scan-' + name(session.id) + '.json', scanRecord(session));
+  if (kept < MAX_RECORDS) write(dir, 'scan-' + label(session.id) + '.json', scanRecord(session));
 }
 
 const noMatch = 'No measured function matches --focus ';
@@ -184,9 +195,9 @@ export function saveFocusFailure(dir: string, session: Session, focus: string, e
   const at = focus.indexOf('::');
   const matches = scan.hot.filter((h) => symbolId(h.symbol) === focus || h.symbol.name === focus).length;
   const message = error instanceof Error ? error.message : '';
-  write(dir, 'focus-failure-' + name(session.id) + '.json', {
+  write(dir, 'focus-failure-' + label(session.id) + '.json', {
     v: 1,
-    session: name(session.id),
+    session: label(session.id),
     kind: matches === 0 && message.startsWith(noMatch) ? 'no-match' : 'other',
     focus: {
       file: sourceIdentity(at < 0 ? '' : focus.slice(0, at)),
@@ -197,5 +208,5 @@ export function saveFocusFailure(dir: string, session: Session, focus: string, e
   });
   // The message of the failed test then names its own session, whatever ran before or after it.
   if (error instanceof Error && message.startsWith(noMatch))
-    error.message += '\nProfiler session: ' + name(session.id);
+    error.message += '\nProfiler session: ' + label(session.id);
 }

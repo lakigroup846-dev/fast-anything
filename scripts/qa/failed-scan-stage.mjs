@@ -6,8 +6,8 @@
 // name-mapping -> its row took another name
 // selection    -> the row exists, and the worker's list, the planner's list or its comparison has it not
 //
-// A step is named only when everything before it is accounted for. Anything missing, cut short or
-// contradictory gives no step and says what is missing. This says where, never why.
+// A step is named only for a whole record. Anything missing, cut short or contradictory gives no step and
+// says what is missing: what was not counted is not zero. This says where, never why.
 export const target = { file: 'lib.mjs', name: 'unique' };
 
 const unknown = (reason) => ({ stage: null, reason });
@@ -16,6 +16,57 @@ const is = (row, file = row?.file) => file === target.file && row?.name === targ
 // Another function of the same file, and not the code of the module itself, which V8 leaves without a name.
 const sibling = (row) => row.script === target.file && row.name !== target.name && row.name !== '';
 const sum = (list, of) => list.reduce((total, x) => total + of(x), 0);
+
+/** The first thing an answer rests on that the records do not have, or undefined when they are whole. */
+function absent(failure, scan) {
+  const gaps = [];
+  const check = (there, what) => {
+    if (!there) gaps.push(what);
+    return there;
+  };
+  const counts = (at, of, keys) => {
+    for (const key of keys) check(Number.isSafeInteger(of?.[key]) && of[key] >= 0, at + key);
+  };
+  const texts = (at, of, keys) => {
+    for (const key of keys) check(typeof of?.[key] === 'string', at + key);
+  };
+  const flags = (at, of, keys) => {
+    for (const key of keys) check(typeof of?.[key] === 'boolean', at + key);
+  };
+  const rows = (at, list, each) => {
+    if (check(Array.isArray(list), at)) for (const row of list) each(at + '.', row);
+  };
+  const symbols = (at, row) => texts(at, row, ['file', 'name']);
+
+  counts('failure.', failure, ['matches']);
+  counts('', scan, ['reports', 'malformed', 'profiles_omitted', 'hot_rows']);
+  flags('', scan, ['report_read_failed']);
+  rows('hot', scan.hot, symbols);
+  rows('profiles', scan.profiles, (_, { raw, converted }) => {
+    flags('raw.', raw, ['available']);
+    if (raw?.available) {
+      counts('raw.', raw, ['nodes', 'samples', 'unknown_samples']);
+      counts('raw.omitted.', raw.omitted, ['rows']);
+      for (const kind of new Set(['project', 'unplaced', ...Object.keys(raw.classes ?? {})]))
+        counts(`raw.classes.${kind}.`, raw.classes?.[kind], ['nodes', 'direct']);
+      rows('raw.rows', raw.rows, (at, row) => {
+        texts(at, row, ['script', 'name']);
+        counts(at, row, ['nodes', 'direct', 'stack']);
+      });
+    }
+    flags('converted.', converted, ['completed']);
+    counts('converted.', converted, ['omitted']);
+    rows('converted.rows', converted?.rows, symbols);
+  });
+  counts('merged.', scan.merged, ['reports', 'omitted']);
+  rows('merged.rows', scan.merged?.rows, (at, row) => {
+    symbols(at + 'reported.', row.reported);
+    if (row.merged !== null) symbols(at + 'merged.', row.merged);
+  });
+  counts('worker_hot.', scan.worker_hot, ['omitted']);
+  rows('worker_hot.rows', scan.worker_hot?.rows, symbols);
+  return gaps[0];
+}
 
 export function locate(failure, scan) {
   if (!failure) return unknown('no failure record for the session the test named');
@@ -32,9 +83,14 @@ export function locate(failure, scan) {
     return unknown('a probe report could not be read, and its evidence went with it');
   if (scan.malformed || scan.profiles_omitted)
     return unknown('evidence of a process is unreadable or cut short');
-  if (!scan.profiles.length) return unknown('no process left evidence of its profile');
+  if (!scan.profiles?.length) return unknown('no process left evidence of its profile');
   if (scan.profiles.length !== scan.reports)
     return unknown('not every process that reported left evidence');
+
+  if (!scan.merged) return unknown('the worker left no evidence of its merge');
+  if (!scan.worker_hot) return unknown('the worker left no evidence of its list');
+  const gap = absent(failure, scan);
+  if (gap) return unknown('the evidence has no ' + gap);
 
   const raws = scan.profiles.map((p) => p.raw);
   if (raws.some((raw) => !raw.available)) {
@@ -81,7 +137,6 @@ export function locate(failure, scan) {
   }
 
   const { merged } = scan;
-  if (!merged) return unknown('the worker left no evidence of its merge');
   if (merged.reports !== scan.reports) return unknown('the worker merged another number of reports');
   const rows = merged.rows.filter((row) => is(row.reported));
   if (!rows.length) {
@@ -94,7 +149,6 @@ export function locate(failure, scan) {
     return lost('name-mapping', 'the row took the name of another symbol', facts);
 
   const list = scan.worker_hot;
-  if (!list) return unknown('the worker left no evidence of its list');
   if (!list.rows.some((row) => is(row))) {
     if (list.omitted !== 0) return unknown("the worker's list is cut short");
     if (hot.length) return unknown("the function is absent from the worker's list and present later");
